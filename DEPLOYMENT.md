@@ -42,7 +42,6 @@ All secrets (MySQL password, JWT signing secret, Razorpay credentials, RabbitMQ 
 
 ## 2. Push Cleanly to a New GitHub Repository
 
-Before pushing to a new repo, make sure the old initial commit (which contained the old hardcoded values) is **not** carried over, and verify `.env` is ignored:
 
 ```powershell
 git check-ignore -v .env
