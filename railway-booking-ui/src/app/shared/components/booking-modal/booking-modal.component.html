@@ -1,0 +1,335 @@
+<div class="modal-backdrop" (click)="closed.emit()">
+  <div class="modal-panel modal-wide" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>{{ createdReservation() ? 'Reservation Summary' : 'Book Train Ticket' }}</h3>
+      <button type="button" class="modal-close" (click)="closed.emit()" aria-label="Close">
+        &times;
+      </button>
+    </div>
+
+    @if (!createdReservation()) {
+      <div class="modal-body">
+        <div class="train-summary-box">
+          <div class="summary-top">
+            <span class="train-chip mono">#{{ train().trainNumber }}</span>
+            <strong>{{ train().trainName }}</strong>
+            @if (train().trainType) {
+              <span class="badge badge-neutral">{{ train().trainType }}</span>
+            }
+          </div>
+          <div class="summary-route">
+            <span>{{ bookingForm.controls.boardingStation.value || train().source }} ({{ liveQuote()?.segmentDepartureTime || train().segmentDepartureTime || train().departureTime || '08:00' }})</span>
+            <span class="route-arrow">&rarr;</span>
+            <span>{{ bookingForm.controls.destinationStation.value || train().destination }} ({{ liveQuote()?.segmentArrivalTime || train().segmentArrivalTime || train().arrivalTime || '16:30' }})</span>
+          </div>
+          <div class="summary-meta">
+            <span>
+              Available: <strong>{{ train().availableSeats }}</strong> / {{ train().totalSeats }}
+            </span>
+            <span>
+              Dynamic SL Fare:
+              <strong>{{ dynamicSlFare() | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+              @if (fareBreakdown().dynamicMultiplier > 1) {
+                <span class="badge badge-pending" style="margin-left: 6px;">
+                  x{{ fareBreakdown().dynamicMultiplier }} Flexi
+                </span>
+              }
+            </span>
+          </div>
+          @if (fareBreakdown().pricingReason) {
+            <div style="margin-top: 6px; font-size: 0.75rem; color: var(--accent-text);">
+              {{ fareBreakdown().pricingReason }}
+              @if (fareBreakdown().segmentDistanceKm) {
+                &bull; {{ fareBreakdown().segmentDistanceKm }} km
+              }
+            </div>
+          }
+        </div>
+
+        @if (errorMessage()) {
+          <div class="alert alert-error" style="margin-bottom: 14px;">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <form [formGroup]="bookingForm" (ngSubmit)="submitBooking()" class="form-stack">
+          <div class="form-group">
+            <span class="form-label">Coach Class</span>
+            <div class="class-cards-grid">
+              @for (cls of availableClasses(); track cls.value) {
+                <button
+                  type="button"
+                  class="class-card"
+                  [class.selected]="selectedCoachClass() === cls.value"
+                  (click)="selectClass(cls.value)"
+                >
+                  <div class="cls-top">
+                    <strong>{{ cls.value }}</strong>
+                    <span>{{ (dynamicSlFare() * cls.multiplier) | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+                  </div>
+                  <small>{{ cls.desc }}</small>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div class="form-group">
+              <label class="form-label" for="journeyDate">Journey Date</label>
+              <input
+                id="journeyDate"
+                type="date"
+                class="form-control"
+                formControlName="journeyDate"
+                [min]="minJourneyDate"
+                [max]="maxJourneyDate"
+                [class.is-invalid]="bookingForm.controls.journeyDate.invalid && bookingForm.controls.journeyDate.touched"
+              />
+              @if (bookingForm.controls.journeyDate.invalid && bookingForm.controls.journeyDate.touched) {
+                <span class="form-error">Select a valid journey date.</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="boardingStation">Boarding Station</label>
+              <input
+                id="boardingStation"
+                type="text"
+                class="form-control"
+                formControlName="boardingStation"
+                list="modal-route-stops"
+                [class.is-invalid]="bookingForm.controls.boardingStation.invalid && bookingForm.controls.boardingStation.touched"
+              />
+              @if (bookingForm.controls.boardingStation.invalid && bookingForm.controls.boardingStation.touched) {
+                <span class="form-error">Boarding station is required.</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="destinationStation">Destination Station</label>
+              <input
+                id="destinationStation"
+                type="text"
+                class="form-control"
+                formControlName="destinationStation"
+                list="modal-route-stops"
+                [class.is-invalid]="
+                  (bookingForm.controls.destinationStation.invalid || bookingForm.errors?.['sameStation']) &&
+                  bookingForm.controls.destinationStation.touched
+                "
+              />
+              <datalist id="modal-route-stops">
+                @for (stop of routeStops(); track stop) {
+                  <option [value]="stop"></option>
+                }
+              </datalist>
+              @if (bookingForm.errors?.['sameStation']) {
+                <span class="form-error">Must differ from boarding station.</span>
+              } @else if (bookingForm.controls.destinationStation.invalid && bookingForm.controls.destinationStation.touched) {
+                <span class="form-error">Destination station is required.</span>
+              }
+            </div>
+          </div>
+
+          @if (savedPassengers().length > 0) {
+            <div class="master-list-strip">
+              <span class="master-label">Saved Travelers:</span>
+              @for (sp of savedPassengers(); track sp.id) {
+                <button type="button" class="master-chip" (click)="applySavedPassenger(sp)">
+                  + {{ sp.passengerName }} ({{ sp.age }}/{{ sp.gender }})
+                </button>
+              }
+            </div>
+          }
+
+          <div class="advisor-row">
+            <div class="alert alert-info" style="flex: 1; padding: 8px 12px; font-size: 0.82rem;">
+              <span>{{ infoNote() }}</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="toggleSeatMap()">
+              {{ showSeatMap() ? 'Hide Coach Map' : 'Coach Map' }}
+            </button>
+          </div>
+
+          @if (showSeatMap()) {
+            <app-seat-map
+              [trainNumber]="train().trainNumber"
+              [journeyDate]="selectedJourneyDate()"
+              [coachClass]="selectedCoachClass()"
+              [preferredType]="passengersArray.at(0)?.get('berthPreference')?.value || 'LOWER'"
+              (berthSelected)="onBerthPickedFromMap($event)"
+            />
+          }
+
+          <div class="pax-header">
+            <span class="form-label">Passengers ({{ passengersArray.length }}/6)</span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              [disabled]="passengersArray.length >= 6"
+              (click)="addPassenger()"
+            >
+              + Add Passenger
+            </button>
+          </div>
+
+          <div formArrayName="passengers" class="pax-list">
+            @for (pax of passengersArray.controls; track pax; let i = $index) {
+              <div [formGroupName]="i" class="pax-card">
+                <div class="pax-card-head">
+                  <strong>Passenger {{ i + 1 }}</strong>
+                  @if (passengersArray.length > 1) {
+                    <button type="button" class="btn btn-danger btn-sm" (click)="removePassenger(i)">
+                      Remove
+                    </button>
+                  }
+                </div>
+                <div class="pax-fields">
+                  <div class="form-group">
+                    <label class="form-label">Full Name *</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      formControlName="passengerName"
+                      [class.is-invalid]="pax.get('passengerName')?.invalid && pax.get('passengerName')?.touched"
+                    />
+                    @if (pax.get('passengerName')?.invalid && pax.get('passengerName')?.touched) {
+                      <span class="form-error">
+                        {{
+                          pax.get('passengerName')?.errors?.['invalidPersonName']
+                            ? 'Use letters only (no digits/symbols).'
+                            : 'Enter a valid full name (2-50 chars).'
+                        }}
+                      </span>
+                    }
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Age *</label>
+                    <input
+                      type="number"
+                      class="form-control"
+                      formControlName="age"
+                      min="1"
+                      max="120"
+                      [class.is-invalid]="pax.get('age')?.invalid && pax.get('age')?.touched"
+                    />
+                    @if (pax.get('age')?.invalid && pax.get('age')?.touched) {
+                      <span class="form-error">Age 1–120.</span>
+                    }
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Gender *</label>
+                    <select class="form-control" formControlName="gender">
+                      <option value="M">Male</option>
+                      <option value="F">Female</option>
+                      <option value="O">Other</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Berth Preference</label>
+                    <select class="form-control" formControlName="berthPreference">
+                      @for (b of berthOptions; track b.value) {
+                        <option [value]="b.value">{{ b.label }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="fare-total-bar">
+            <div class="fare-splits">
+              <span>Base: <strong>{{ fareBreakdown().baseFare | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></span>
+              <span>GST: <strong>{{ fareBreakdown().gstAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></span>
+              <span>Fee: <strong>{{ fareBreakdown().convenienceFee | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></span>
+            </div>
+            <div class="fare-grand">
+              <small>Total Payable</small>
+              <strong>{{ fareBreakdown().totalFare | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closed.emit()" [disabled]="submitting()">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" (click)="submitBooking()" [disabled]="submitting()">
+          @if (submitting()) {
+            <span class="spinner spinner-light"></span>
+            Reserving...
+          } @else {
+            Reserve Seats
+          }
+        </button>
+      </div>
+    } @else {
+      @let ticket = createdReservation()!;
+      <div class="modal-body">
+        <div class="pnr-success-card">
+          <span
+            class="badge"
+            [class.badge-confirmed]="ticket.bookingType === 'GENERAL'"
+            [class.badge-rac]="ticket.bookingType === 'RAC'"
+            [class.badge-waitlist]="ticket.bookingType === 'WAITLIST'"
+          >
+            {{ ticket.bookingType || 'GENERAL' }}
+            @if (ticket.waitlistNumber) {
+              #{{ ticket.waitlistNumber }}
+            }
+          </span>
+
+          <div class="pnr-code mono">{{ ticket.pnrNumber }}</div>
+          <p class="pnr-sub">
+            Allocated: <strong class="mono">{{ ticket.allocatedBerthsSummary || 'Assigned' }}</strong>
+          </p>
+
+          <div class="pnr-grid">
+            <div>
+              <small>Class &amp; Coach</small>
+              <strong class="mono">{{ ticket.coachClass }} &bull; {{ ticket.coachNumber || '--' }}</strong>
+            </div>
+            <div>
+              <small>Journey Date</small>
+              <strong>{{ ticket.journeyDate }}</strong>
+            </div>
+            <div>
+              <small>Amount Due</small>
+              <strong>{{ (ticket.totalFare ?? fareBreakdown().totalFare) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+            </div>
+          </div>
+
+          @if (ticket.passengers && ticket.passengers.length > 0) {
+            <div class="table-wrap" style="margin-top: 14px; text-align: left;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Passenger</th>
+                    <th>Coach / Berth</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of ticket.passengers; track $index) {
+                    <tr>
+                      <td>{{ $index + 1 }}</td>
+                      <td>{{ p.passengerName }} ({{ p.age }}/{{ p.gender }})</td>
+                      <td class="mono">{{ p.coachNumber }}-{{ p.berthNumber }} ({{ p.berthType }})</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closed.emit()">Pay Later</button>
+        <button type="button" class="btn btn-primary" (click)="proceedToPayment()">
+          Pay Now &amp; Confirm
+        </button>
+      </div>
+    }
+  </div>
+</div>

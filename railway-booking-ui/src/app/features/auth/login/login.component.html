@@ -1,0 +1,419 @@
+﻿<div class="auth-page">
+  <div class="auth-theme-toggle theme-segmented" role="group" aria-label="Color theme">
+    <button
+      type="button"
+      class="theme-seg-btn"
+      [class.active]="!theme.isDark()"
+      [attr.aria-pressed]="!theme.isDark()"
+      (click)="theme.setTheme('light')"
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+      </svg>
+      <span>Light</span>
+    </button>
+    <button
+      type="button"
+      class="theme-seg-btn"
+      [class.active]="theme.isDark()"
+      [attr.aria-pressed]="theme.isDark()"
+      (click)="theme.setTheme('dark')"
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+      </svg>
+      <span>Dark</span>
+    </button>
+  </div>
+
+  <div class="auth-card card-elevated" [class.auth-card-wide]="mode() === 'register'">
+    <div class="auth-header">
+      <div class="brand-badge">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="3" width="16" height="13" rx="3" />
+            <path d="M4 11h16M12 3v8" />
+            <circle cx="8" cy="14" r="1" fill="currentColor" />
+            <circle cx="16" cy="14" r="1" fill="currentColor" />
+            <path d="m8 16-2 5m10-5 2 5M7 19h10" />
+          </svg>
+        </span>
+        <span class="brand-title">SN<strong>IRE</strong></span>
+      </div>
+      <p class="brand-tagline">Smart Network for Indian Railway Experience</p>
+    </div>
+
+    <div class="mode-switcher" role="tablist" aria-label="Authentication mode">
+      <button
+        type="button"
+        role="tab"
+        class="mode-tab"
+        [attr.aria-selected]="mode() === 'login'"
+        [class.active]="mode() === 'login'"
+        (click)="switchMode('login')"
+      >
+        Sign In
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="mode-tab"
+        [attr.aria-selected]="mode() === 'register'"
+        [class.active]="mode() === 'register'"
+        (click)="switchMode('register')"
+      >
+        Register
+      </button>
+    </div>
+
+    @if (successMessage()) {
+      <div class="alert alert-success" style="margin-bottom: 16px;">
+        {{ successMessage() }}
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" style="margin-bottom: 16px;">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    @if (mode() === 'login') {
+      <form [formGroup]="loginForm" (ngSubmit)="onLoginSubmit()" class="auth-form">
+        <div class="form-group">
+          <label class="form-label" for="loginUserNameEmail">Username or Email</label>
+          <input
+            id="loginUserNameEmail"
+            type="text"
+            class="form-control"
+            formControlName="userNameEmail"
+            autocomplete="username"
+            [class.is-invalid]="
+              loginForm.controls.userNameEmail.invalid && loginForm.controls.userNameEmail.touched
+            "
+          />
+          @if (loginForm.controls.userNameEmail.invalid && loginForm.controls.userNameEmail.touched) {
+            <span class="form-error">Username or email is required.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Password</label>
+          <div class="password-wrap">
+            <input
+              id="loginPassword"
+              [type]="showLoginPassword() ? 'text' : 'password'"
+              class="form-control"
+              formControlName="password"
+              autocomplete="current-password"
+              [class.is-invalid]="
+                loginForm.controls.password.invalid && loginForm.controls.password.touched
+              "
+            />
+            <button type="button" class="toggle-eye" (click)="toggleLoginPassword()">
+              {{ showLoginPassword() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          @if (loginForm.controls.password.invalid && loginForm.controls.password.touched) {
+            <span class="form-error">Password is required.</span>
+          }
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" [disabled]="submitting()">
+          @if (submitting()) {
+            <span class="spinner spinner-light"></span>
+            Signing in...
+          } @else {
+            Sign In
+          }
+        </button>
+      </form>
+
+      <p class="auth-switch">
+        New to SNIRE?
+        <button type="button" class="link-btn" (click)="switchMode('register')">
+          Create an account
+        </button>
+      </p>
+    } @else {
+      <form [formGroup]="registerForm" (ngSubmit)="onRegisterSubmit()" class="auth-form">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="regFirstName">First Name *</label>
+            <input
+              id="regFirstName"
+              type="text"
+              class="form-control"
+              formControlName="firstName"
+              autocomplete="given-name"
+              [class.is-invalid]="
+                registerForm.controls.firstName.invalid && registerForm.controls.firstName.touched
+              "
+            />
+            @if (registerForm.controls.firstName.invalid && registerForm.controls.firstName.touched) {
+              <span class="form-error">
+                @if (registerForm.controls.firstName.errors?.['required']) {
+                  First name is required.
+                } @else if (registerForm.controls.firstName.errors?.['invalidPersonName']) {
+                  Use letters only (no numbers or symbols).
+                } @else {
+                  First name must be 2–40 characters.
+                }
+              </span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regLastName">Last Name *</label>
+            <input
+              id="regLastName"
+              type="text"
+              class="form-control"
+              formControlName="lastName"
+              autocomplete="family-name"
+              [class.is-invalid]="
+                registerForm.controls.lastName.invalid && registerForm.controls.lastName.touched
+              "
+            />
+            @if (registerForm.controls.lastName.invalid && registerForm.controls.lastName.touched) {
+              <span class="form-error">
+                @if (registerForm.controls.lastName.errors?.['required']) {
+                  Last name is required.
+                } @else if (registerForm.controls.lastName.errors?.['invalidPersonName']) {
+                  Use letters only (no numbers or symbols).
+                } @else {
+                  Last name must be 1–40 characters.
+                }
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="regUserName">Username *</label>
+            <input
+              id="regUserName"
+              type="text"
+              class="form-control"
+              formControlName="userName"
+              autocomplete="username"
+              [class.is-invalid]="
+                registerForm.controls.userName.invalid && registerForm.controls.userName.touched
+              "
+            />
+            @if (registerForm.controls.userName.invalid && registerForm.controls.userName.touched) {
+              <span class="form-error">3–30 characters: letters, numbers, '.', '_' or '-'.</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regDob">Date of Birth *</label>
+            <input
+              id="regDob"
+              type="date"
+              class="form-control"
+              formControlName="dob"
+              [min]="minAdultDob"
+              [max]="maxAdultDob"
+              [class.is-invalid]="
+                registerForm.controls.dob.invalid && registerForm.controls.dob.touched
+              "
+            />
+            @if (registerForm.controls.dob.invalid && registerForm.controls.dob.touched) {
+              <span class="form-error">
+                @if (registerForm.controls.dob.errors?.['underage']) {
+                  Account holder must be at least 18 years old.
+                } @else if (registerForm.controls.dob.errors?.['futureDob']) {
+                  Date of birth must be in the past.
+                } @else {
+                  Please enter a valid date of birth.
+                }
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="regEmail">Email Address *</label>
+            <input
+              id="regEmail"
+              type="email"
+              class="form-control"
+              formControlName="email"
+              autocomplete="email"
+              [class.is-invalid]="
+                registerForm.controls.email.invalid && registerForm.controls.email.touched
+              "
+            />
+            @if (registerForm.controls.email.invalid && registerForm.controls.email.touched) {
+              <span class="form-error">Enter a valid email address.</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regPhone">Mobile Number *</label>
+            <input
+              id="regPhone"
+              type="tel"
+              class="form-control mono"
+              formControlName="phoneNumber"
+              maxlength="10"
+              placeholder="10-digit mobile"
+              autocomplete="tel"
+              [class.is-invalid]="
+                registerForm.controls.phoneNumber.invalid && registerForm.controls.phoneNumber.touched
+              "
+            />
+            @if (registerForm.controls.phoneNumber.invalid && registerForm.controls.phoneNumber.touched) {
+              <span class="form-error">Enter a valid 10-digit mobile number (starts 6–9).</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label" for="regGender">Gender *</label>
+            <select id="regGender" class="form-control" formControlName="gender">
+              <option value="M">Male</option>
+              <option value="F">Female</option>
+              <option value="O">Other</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regCity">City</label>
+            <input
+              id="regCity"
+              type="text"
+              class="form-control"
+              formControlName="city"
+              [class.is-invalid]="
+                registerForm.controls.city.invalid && registerForm.controls.city.touched
+              "
+            />
+            @if (registerForm.controls.city.invalid && registerForm.controls.city.touched) {
+              <span class="form-error">Enter a valid city name.</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regState">State</label>
+            <input
+              id="regState"
+              type="text"
+              class="form-control"
+              formControlName="state"
+              [class.is-invalid]="
+                registerForm.controls.state.invalid && registerForm.controls.state.touched
+              "
+            />
+            @if (registerForm.controls.state.invalid && registerForm.controls.state.touched) {
+              <span class="form-error">Enter a valid state name.</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="regPassword">Password *</label>
+            <div class="password-wrap">
+              <input
+                id="regPassword"
+                [type]="showRegisterPassword() ? 'text' : 'password'"
+                class="form-control"
+                formControlName="password"
+                autocomplete="new-password"
+                [class.is-invalid]="
+                  registerForm.controls.password.invalid && registerForm.controls.password.touched
+                "
+              />
+              <button type="button" class="toggle-eye" (click)="toggleRegisterPassword()">
+                {{ showRegisterPassword() ? 'Hide' : 'Show' }}
+              </button>
+            </div>
+            @if (registerForm.controls.password.invalid && registerForm.controls.password.touched) {
+              <span class="form-error">Password must be at least 6 characters.</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regConfirmPassword">Confirm Password *</label>
+            <input
+              id="regConfirmPassword"
+              [type]="showRegisterPassword() ? 'text' : 'password'"
+              class="form-control"
+              formControlName="confirmPassword"
+              autocomplete="new-password"
+              [class.is-invalid]="
+                (registerForm.controls.confirmPassword.invalid ||
+                  registerForm.errors?.['passwordMismatch']) &&
+                registerForm.controls.confirmPassword.touched
+              "
+            />
+            @if (
+              registerForm.controls.confirmPassword.touched &&
+              (registerForm.controls.confirmPassword.errors?.['required'] ||
+                registerForm.errors?.['passwordMismatch'])
+            ) {
+              <span class="form-error">
+                {{
+                  registerForm.errors?.['passwordMismatch']
+                    ? 'Passwords do not match.'
+                    : 'Please confirm your password.'
+                }}
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">Account Role</span>
+          <div class="role-grid">
+            <button
+              type="button"
+              class="role-option"
+              [class.selected]="registerForm.controls.role.value === 'USER'"
+              (click)="selectRole('USER')"
+            >
+              <strong>Passenger (USER)</strong>
+              <small>Book trains, Tatkal &amp; tickets</small>
+            </button>
+            <button
+              type="button"
+              class="role-option"
+              [class.selected]="registerForm.controls.role.value === 'ADMIN'"
+              (click)="selectRole('ADMIN')"
+            >
+              <strong>Admin (ADMIN)</strong>
+              <small>Manage trains &amp; users</small>
+            </button>
+          </div>
+        </div>
+
+        <label class="auto-signin-check">
+          <input type="checkbox" formControlName="autoSignIn" />
+          <span>Sign me in automatically after registration</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary submit-btn" [disabled]="submitting()">
+          @if (submitting()) {
+            <span class="spinner spinner-light"></span>
+            Creating account...
+          } @else {
+            {{ registerForm.controls.autoSignIn.value ? 'Register & Sign In' : 'Create Account' }}
+          }
+        </button>
+      </form>
+
+      <p class="auth-switch">
+        Already have an account?
+        <button type="button" class="link-btn" (click)="switchMode('login')">
+          Sign in instead
+        </button>
+      </p>
+    }
+  </div>
+</div>

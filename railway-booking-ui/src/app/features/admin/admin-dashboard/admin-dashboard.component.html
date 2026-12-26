@@ -1,0 +1,200 @@
+﻿<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Admin Overview</h1>
+      <p>Monitor train inventory, pending reservations, and user accounts.</p>
+    </div>
+    <div class="page-header-actions">
+      <a routerLink="/admin/trains" class="btn btn-primary btn-sm">Manage Trains</a>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadOverview()">Refresh</button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="loading-state">
+      <span class="spinner"></span>
+      <p style="margin-top: 10px; color: var(--text-secondary);">Loading overview...</p>
+    </div>
+  } @else {
+    <section class="kpi-grid">
+      <a routerLink="/admin/trains" class="card kpi-card">
+        <small>TRAIN FLEET</small>
+        <strong>{{ trains().length }}</strong>
+        <span>{{ availableSeats() }} / {{ totalSeats() }} seats available</span>
+      </a>
+
+      <a routerLink="/reservations" class="card kpi-card">
+        <small>RESERVATIONS</small>
+        <strong>{{ reservations().length }}</strong>
+        <span>{{ confirmedCount() }} confirmed &bull; {{ pendingCount() }} pending</span>
+      </a>
+
+      <a routerLink="/admin/users" class="card kpi-card">
+        <small>REGISTERED USERS</small>
+        <strong>{{ users().length }}</strong>
+        <span>{{ adminUserCount() }} admin &bull; {{ users().length - adminUserCount() }} user</span>
+      </a>
+
+      <a routerLink="/trains" class="card kpi-card kpi-accent">
+        <small>BOOKING</small>
+        <strong>Search Trains</strong>
+        <span>Open train search &rarr;</span>
+      </a>
+    </section>
+
+    <div class="panels-grid">
+      <section class="card panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Pending Payment Reservations</h2>
+            <p>Approve pending tickets or monitor checkout status.</p>
+          </div>
+          <a routerLink="/reservations" class="btn btn-secondary btn-sm">View All</a>
+        </div>
+
+        @if (pendingReservations().length === 0) {
+          <div class="panel-empty">All reservations are settled or cancelled.</div>
+        } @else {
+          <div class="list-stack">
+            @for (res of pendingReservations(); track res.reservationId) {
+              <div class="list-row">
+                <div>
+                  <strong class="mono">{{ res.pnrNumber }}</strong>
+                  <small>
+                    {{ res.passengerName }} &bull; #{{ res.trainNumber }} &bull;
+                    {{ res.seatsBooked }} seat(s)
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-emerald btn-sm"
+                  [disabled]="confirmingId() === res.reservationId"
+                  (click)="confirmPending(res)"
+                >
+                  {{ confirmingId() === res.reservationId ? 'Confirming...' : 'Confirm' }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="card panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Low Availability Trains</h2>
+            <p>Trains at or below 25% remaining capacity.</p>
+          </div>
+          <a routerLink="/admin/trains" class="btn btn-secondary btn-sm">Manage Fleet</a>
+        </div>
+
+        @if (lowSeatTrains().length === 0) {
+          <div class="panel-empty">
+            @if (trains().length === 0) {
+              No trains added yet. Add trains in Manage Trains.
+            } @else {
+              All trains have healthy seat capacity.
+            }
+          </div>
+        } @else {
+          <div class="list-stack">
+            @for (train of lowSeatTrains(); track train.trainNumber) {
+              <div class="list-row">
+                <div>
+                  <strong>#{{ train.trainNumber }} &mdash; {{ train.trainName }}</strong>
+                  <small>
+                    {{ train.source }} &rarr; {{ train.destination }} &bull;
+                    {{ train.fare | currency: 'INR' : 'symbol' : '1.0-0' }}
+                  </small>
+                </div>
+                <span
+                  class="badge"
+                  [class.badge-cancelled]="train.availableSeats === 0"
+                  [class.badge-pending]="train.availableSeats > 0"
+                >
+                  {{ train.availableSeats }} / {{ train.totalSeats }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+
+    <section class="card panel-card rabbit-panel">
+      <div class="panel-head">
+        <div>
+          <h2>RabbitMQ Event Bus &amp; Demand Surge</h2>
+          <p>
+            Exchange <span class="mono">{{ messagingStatus()?.exchange || 'snire.railway.exchange' }}</span>
+            &bull; Queue <span class="mono">{{ messagingStatus()?.trainQueue || 'snire.train.demand-events.queue' }}</span>
+            &bull; DLQ <span class="mono">{{ messagingStatus()?.deadLetterQueue || 'snire.railway.dlq' }}</span>
+          </p>
+        </div>
+        <div class="rabbit-actions">
+          <span
+            class="badge"
+            [class.badge-confirmed]="messagingStatus()?.brokerEnabled"
+            [class.badge-neutral]="!messagingStatus()?.brokerEnabled"
+          >
+            {{ messagingStatus()?.brokerEnabled ? 'Broker Active' : 'Unavailable' }}
+          </span>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="refreshingEvents()"
+            (click)="refreshMessaging()"
+          >
+            {{ refreshingEvents() ? 'Refreshing...' : 'Refresh Feed' }}
+          </button>
+        </div>
+      </div>
+
+      @if (activeVelocities().length > 0) {
+        <div class="velocity-strip">
+          <small class="velocity-label">30m Booking Velocity:</small>
+          @for (item of activeVelocities(); track item.trainNumber) {
+            <span class="berth-pill">Train #{{ item.trainNumber }} &bull; {{ item.count }} surge pts</span>
+          }
+        </div>
+      }
+
+      @if (recentEvents().length === 0) {
+        <div class="panel-empty">
+          No RabbitMQ events captured in this TrainService session yet. Book, pay, or cancel a ticket to stream events here.
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Category</th>
+                <th>Train</th>
+                <th>PNR / Ref</th>
+                <th>Status</th>
+                <th>Occurred</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ev of recentEvents(); track ev.eventId) {
+                <tr>
+                  <td>
+                    <span [class]="eventBadgeClass(ev.eventType)">{{ ev.eventType }}</span>
+                  </td>
+                  <td class="mono">{{ ev.bookingCategory || 'SYSTEM' }}</td>
+                  <td class="mono">{{ ev.trainNumber ? '#' + ev.trainNumber : '&mdash;' }}</td>
+                  <td class="mono">
+                    {{ ev.pnrNumber || (ev.reservationId ? 'Res #' + ev.reservationId : ev.orderId || '&mdash;') }}
+                  </td>
+                  <td class="mono">{{ ev.status || '&mdash;' }}</td>
+                  <td>{{ ev.occurredAt ? (ev.occurredAt | date: 'short') : '&mdash;' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>

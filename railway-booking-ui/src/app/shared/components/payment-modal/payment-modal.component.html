@@ -1,0 +1,123 @@
+﻿<div class="modal-backdrop" (click)="closed.emit()">
+  <div class="modal-panel" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>Payment Checkout</h3>
+      <button type="button" class="modal-close" (click)="closed.emit()" aria-label="Close">
+        &times;
+      </button>
+    </div>
+
+    <div class="modal-body">
+      @if (loadingOrder()) {
+        <div class="checkout-loading">
+          <span class="spinner"></span>
+          <p>Initializing payment checkout...</p>
+        </div>
+      } @else if (confirmed()) {
+        <div class="payment-confirmed">
+          <div class="check-circle">&#10003;</div>
+          <h4>Ticket Confirmed!</h4>
+          <p>
+            PNR <strong class="mono">{{ reservation().pnrNumber }}</strong> has been paid and
+            confirmed.
+          </p>
+          <div class="receipt-box">
+            <div>
+              <small>Order ID</small>
+              <span class="mono">{{ order()?.id }}</span>
+            </div>
+            <div>
+              <small>Payment Ref</small>
+              <span class="mono">{{ paymentResultId() }}</span>
+            </div>
+            <div>
+              <small>Amount Paid</small>
+              <strong>{{ amount() | currency: 'INR' : 'symbol' : '1.0-2' }}</strong>
+            </div>
+          </div>
+        </div>
+      } @else {
+        @if (errorMessage()) {
+          <div class="alert alert-error" style="margin-bottom: 14px;">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        @if (order(); as currentOrder) {
+          <div class="order-card">
+            <div class="order-row">
+              <span>Passenger</span>
+              <strong>{{ reservation().passengerName }}</strong>
+            </div>
+            <div class="order-row">
+              <span>PNR / Train</span>
+              <strong class="mono">
+                {{ reservation().pnrNumber }} &bull; #{{ reservation().trainNumber }}
+              </strong>
+            </div>
+            <div class="order-row">
+              <span>Gateway Order ID</span>
+              <strong class="mono order-id">{{ currentOrder.id }}</strong>
+            </div>
+            <div class="order-row total">
+              <span>Total Amount</span>
+              <strong>{{ amount() | currency: 'INR' : 'symbol' : '1.0-2' }}</strong>
+            </div>
+          </div>
+
+          @if (isSyntheticOrder() && allowDemoPayment) {
+            <div class="alert alert-info" style="margin-top: 14px;">
+              PaymentService returned a local test fallback order ID. Use Instant Test Payment to
+              confirm immediately.
+            </div>
+          }
+
+          <div class="checkout-actions">
+            @if (!isSyntheticOrder()) {
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="processingPayment()"
+                (click)="launchRazorpayCheckout()"
+              >
+                @if (processingPayment()) {
+                  <span class="spinner spinner-light"></span>
+                  Opening Razorpay...
+                } @else {
+                  Pay via Razorpay
+                }
+              </button>
+            }
+
+            @if (allowDemoPayment) {
+              <button
+                type="button"
+                class="btn btn-emerald"
+                [disabled]="processingPayment()"
+                (click)="completeInstantTestPayment()"
+              >
+                @if (processingPayment()) {
+                  <span class="spinner spinner-light"></span>
+                  Confirming...
+                } @else {
+                  Complete Test Payment (Instant)
+                }
+              </button>
+            }
+          </div>
+        } @else {
+          <button type="button" class="btn btn-primary" (click)="initializeOrder()">
+            Retry Order Creation
+          </button>
+        }
+      }
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closed.emit()">
+        {{ confirmed() ? 'Done' : 'Close' }}
+      </button>
+    </div>
+  </div>
+</div>
+

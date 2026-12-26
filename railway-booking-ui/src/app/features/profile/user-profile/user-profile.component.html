@@ -1,0 +1,282 @@
+﻿<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Profile</h1>
+      <p>Manage your account details and saved co-passengers.</p>
+    </div>
+    <button type="button" class="btn btn-danger btn-sm" (click)="signOut()">Sign Out</button>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" style="margin-bottom: 18px;">{{ errorMessage() }}</div>
+  }
+
+  <section class="card profile-card">
+    @if (loading()) {
+      <div class="loading-inline">
+        <span class="spinner"></span>
+        <span>Loading profile...</span>
+      </div>
+    } @else {
+      <div class="profile-head">
+        <div class="avatar-row">
+          <div class="avatar">{{ initials() }}</div>
+          <div>
+            <h2>{{ fullName() }}</h2>
+            <div class="meta-line">
+              <span class="mono">&#64;{{ profile()?.userName || auth.username() }}</span>
+              <span class="badge" [class.badge-admin]="auth.isAdmin()" [class.badge-user]="!auth.isAdmin()">
+                {{ profile()?.role || auth.role() }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="toggleEditProfile()">
+          {{ editingProfile() ? 'Cancel' : 'Edit Details' }}
+        </button>
+      </div>
+
+      @if (!editingProfile()) {
+        <div class="details-grid">
+          <div class="detail-item">
+            <small>First Name</small>
+            <strong>{{ profile()?.firstName || '—' }}</strong>
+          </div>
+          <div class="detail-item">
+            <small>Last Name</small>
+            <strong>{{ profile()?.lastName || '—' }}</strong>
+          </div>
+          <div class="detail-item">
+            <small>Email Address</small>
+            <strong>{{ profile()?.email || '—' }}</strong>
+          </div>
+          <div class="detail-item">
+            <small>Mobile Number</small>
+            <strong class="mono">{{ profile()?.phoneNumber || '—' }}</strong>
+          </div>
+          <div class="detail-item">
+            <small>Date of Birth</small>
+            <strong>{{ profile()?.dob ? (profile()?.dob | date: 'mediumDate') : '—' }}</strong>
+          </div>
+          <div class="detail-item">
+            <small>Gender</small>
+            <strong>{{ genderLabel(profile()?.gender) }}</strong>
+          </div>
+          <div class="detail-item">
+            <small>City</small>
+            <strong>{{ profile()?.city || '—' }}</strong>
+          </div>
+          <div class="detail-item">
+            <small>State</small>
+            <strong>{{ profile()?.state || '—' }}</strong>
+          </div>
+        </div>
+      } @else {
+        <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="edit-profile-form">
+          <div class="edit-grid">
+            <div class="form-group">
+              <label class="form-label">First Name *</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="firstName"
+                [class.is-invalid]="profileForm.controls.firstName.invalid && profileForm.controls.firstName.touched"
+              />
+              @if (profileForm.controls.firstName.invalid && profileForm.controls.firstName.touched) {
+                <span class="form-error">Use letters only (2–40 chars).</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label">Last Name *</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="lastName"
+                [class.is-invalid]="profileForm.controls.lastName.invalid && profileForm.controls.lastName.touched"
+              />
+              @if (profileForm.controls.lastName.invalid && profileForm.controls.lastName.touched) {
+                <span class="form-error">Use letters only (1–40 chars).</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label">Date of Birth *</label>
+              <input
+                type="date"
+                class="form-control"
+                formControlName="dob"
+                [min]="minAdultDob"
+                [max]="maxAdultDob"
+                [class.is-invalid]="profileForm.controls.dob.invalid && profileForm.controls.dob.touched"
+              />
+              @if (profileForm.controls.dob.invalid && profileForm.controls.dob.touched) {
+                <span class="form-error">Age must be between 18 and 120.</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label">Gender *</label>
+              <select class="form-control" formControlName="gender">
+                <option value="M">Male</option>
+                <option value="F">Female</option>
+                <option value="O">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Mobile Number *</label>
+              <input
+                type="tel"
+                class="form-control mono"
+                maxlength="10"
+                formControlName="phoneNumber"
+                [class.is-invalid]="profileForm.controls.phoneNumber.invalid && profileForm.controls.phoneNumber.touched"
+              />
+              @if (profileForm.controls.phoneNumber.invalid && profileForm.controls.phoneNumber.touched) {
+                <span class="form-error">Enter a valid 10-digit number.</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email Address *</label>
+              <input
+                type="email"
+                class="form-control"
+                formControlName="email"
+                [class.is-invalid]="profileForm.controls.email.invalid && profileForm.controls.email.touched"
+              />
+              @if (profileForm.controls.email.invalid && profileForm.controls.email.touched) {
+                <span class="form-error">Enter a valid email address.</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label">City</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="city"
+                [class.is-invalid]="profileForm.controls.city.invalid && profileForm.controls.city.touched"
+              />
+              @if (profileForm.controls.city.invalid && profileForm.controls.city.touched) {
+                <span class="form-error">Enter a valid city name.</span>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label">State</label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="state"
+                [class.is-invalid]="profileForm.controls.state.invalid && profileForm.controls.state.touched"
+              />
+              @if (profileForm.controls.state.invalid && profileForm.controls.state.touched) {
+                <span class="form-error">Enter a valid state name.</span>
+              }
+            </div>
+          </div>
+
+          <div class="edit-actions">
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="savingProfile()">
+              {{ savingProfile() ? 'Saving...' : 'Save Changes' }}
+            </button>
+          </div>
+        </form>
+      }
+    }
+  </section>
+
+  <section class="card master-card">
+    <div class="master-head">
+      <h3>Saved Co-Passengers ({{ savedPassengers().length }}/12)</h3>
+      <p>Save frequent travelers to autofill bookings quickly.</p>
+    </div>
+
+    <form [formGroup]="masterForm" (ngSubmit)="addMasterPassenger()" class="master-form">
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input
+          type="text"
+          class="form-control"
+          formControlName="passengerName"
+          [class.is-invalid]="masterForm.controls.passengerName.invalid && masterForm.controls.passengerName.touched"
+        />
+        @if (masterForm.controls.passengerName.invalid && masterForm.controls.passengerName.touched) {
+          <span class="form-error">Letters only (2–50 chars).</span>
+        }
+      </div>
+      <div class="form-group">
+        <label class="form-label">Age *</label>
+        <input
+          type="number"
+          class="form-control"
+          formControlName="age"
+          min="1"
+          max="120"
+          [class.is-invalid]="masterForm.controls.age.invalid && masterForm.controls.age.touched"
+        />
+        @if (masterForm.controls.age.invalid && masterForm.controls.age.touched) {
+          <span class="form-error">1–120.</span>
+        }
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gender *</label>
+        <select class="form-control" formControlName="gender">
+          <option value="M">Male</option>
+          <option value="F">Female</option>
+          <option value="O">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Berth</label>
+        <select class="form-control" formControlName="berthPreference">
+          <option value="LOWER">Lower</option>
+          <option value="MIDDLE">Middle</option>
+          <option value="UPPER">Upper</option>
+          <option value="SIDE_LOWER">Side Lower</option>
+          <option value="WINDOW">Window (CC)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ID Type</label>
+        <select class="form-control" formControlName="idType">
+          <option value="AADHAAR">Aadhaar</option>
+          <option value="PAN">PAN</option>
+          <option value="PASSPORT">Passport</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ID Last 4</label>
+        <input
+          type="text"
+          class="form-control mono"
+          formControlName="idLast4"
+          maxlength="4"
+          [class.is-invalid]="masterForm.controls.idLast4.invalid && masterForm.controls.idLast4.touched"
+        />
+        @if (masterForm.controls.idLast4.invalid && masterForm.controls.idLast4.touched) {
+          <span class="form-error">4 chars.</span>
+        }
+      </div>
+      <button type="submit" class="btn btn-primary save-pax-btn" [disabled]="savingPassenger()">
+        {{ savingPassenger() ? 'Saving...' : 'Add' }}
+      </button>
+    </form>
+
+    @if (savedPassengers().length > 0) {
+      <div class="saved-grid">
+        @for (sp of savedPassengers(); track sp.id) {
+          <div class="saved-item">
+            <div>
+              <strong>{{ sp.passengerName }}</strong>
+              <small>
+                {{ sp.age }} yrs &bull; {{ sp.gender }} &bull; {{ sp.berthPreference }}
+                @if (sp.idLast4) {
+                  &bull; {{ sp.idType }} ****{{ sp.idLast4 }}
+                }
+              </small>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" (click)="deleteMasterPassenger(sp)">
+              Remove
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>

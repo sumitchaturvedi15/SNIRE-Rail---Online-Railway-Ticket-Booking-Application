@@ -1,0 +1,94 @@
+# =========================
+# Dependencies & Build Outputs
+# =========================
+node_modules/
+dist/
+.angular/
+out-tsc/
+bazel-out/
+coverage/
+*.tsbuildinfo
+
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+.mvn/wrapper/maven-wrapper.jar
+*.jar
+*.war
+*.ear
+*.class
+
+# =========================
+# IDEs & Editors
+# =========================
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Eclipse / STS
+.metadata/
+.apt_generated
+.apt_generated_tests/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+.recommenders/
+
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/mcp.json
+.history/
+
+# NetBeans
+nbproject/private/
+nbbuild/
+nbdist/
+.nb-gradle/
+
+# =========================
+# Environment & Secrets
+# =========================
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+application-secret.*
+*.pem
+*.key
+*.p12
+*.jks
+*.pfx
+
+# =========================
+# Logs, Temp & OS Files
+# =========================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+hs_err_pid*
+replay_pid*
+.sass-cache/
+connect.lock
+libpeerconnection.log
+testem.log
+typings/
+__screenshots__/
+tmp/
+.DS_Store
+Thumbs.db
+Desktop.ini

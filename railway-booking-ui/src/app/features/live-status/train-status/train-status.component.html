@@ -1,0 +1,269 @@
+<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Live Train Status</h1>
+      <p>Track real-time Indian Railways running status, delays, and platform updates via Loko API.</p>
+    </div>
+    <div class="page-header-actions">
+      @if (status(); as s) {
+        <span class="badge" [class.badge-confirmed]="isLiveSource(s.dataSource)" [class.badge-pending]="!isLiveSource(s.dataSource)">
+          {{ sourceLabel(s.dataSource) }}
+        </span>
+      }
+      @if (lastRefreshed()) {
+        <button
+          type="button"
+          class="btn btn-sm btn-secondary"
+          (click)="togglePolling()"
+          [title]="isPolling() ? 'Pause 30s auto-refresh' : 'Resume 30s auto-refresh'"
+        >
+          <span class="live-dot" [class.paused]="!isPolling()" aria-hidden="true"></span>
+          {{ isPolling() ? 'Live · ' + lastRefreshed() : 'Paused · Resume' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <section class="card search-panel">
+    <div class="search-controls">
+      <div class="form-group train-input-group">
+        <label class="form-label" for="liveTrainNumber">Train Number</label>
+        <input
+          id="liveTrainNumber"
+          type="text"
+          class="form-control mono"
+          [formControl]="trainNumberControl"
+          list="live-train-list"
+          (keyup.enter)="search()"
+          placeholder="e.g. 12002, 12951, 12627"
+        />
+      </div>
+
+      <div class="form-group date-input-group">
+        <label class="form-label" for="liveJourneyDate">Start Date (Optional)</label>
+        <input
+          id="liveJourneyDate"
+          type="date"
+          class="form-control mono"
+          [formControl]="journeyDateControl"
+          (change)="activeTrainNumber() && search()"
+        />
+      </div>
+
+      <div class="search-actions">
+        <button type="button" class="btn btn-primary search-btn" (click)="search()" [disabled]="loading()">
+          {{ loading() ? 'Tracking...' : 'Track Train' }}
+        </button>
+        @if (status()) {
+          <button type="button" class="btn btn-secondary search-btn" (click)="refreshNow()" [disabled]="loading()">
+            Refresh
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="preset-row">
+      <span class="preset-label">Run Date:</span>
+      <button type="button" class="preset-pill" [class.active]="!journeyDateControl.value" (click)="setDatePreset('auto')">
+        Auto (Live)
+      </button>
+      <button type="button" class="preset-pill" (click)="setDatePreset('today')">Today</button>
+      <button type="button" class="preset-pill" (click)="setDatePreset('yesterday')">Yesterday</button>
+
+      <span class="preset-divider" aria-hidden="true"></span>
+      <span class="preset-label">Quick Track:</span>
+      @for (qt of quickTrains(); track qt.trainNumber) {
+        <button
+          type="button"
+          class="route-chip"
+          [class.active-chip]="activeTrainNumber() === qt.trainNumber"
+          (click)="search(qt.trainNumber)"
+        >
+          <span class="mono">#{{ qt.trainNumber }}</span>
+          <small>{{ qt.trainName }}</small>
+        </button>
+      }
+    </div>
+
+    <datalist id="live-train-list">
+      @for (t of fleetTrains(); track t.trainNumber) {
+        <option [value]="t.trainNumber">{{ t.trainName }} ({{ t.source }} &rarr; {{ t.destination }})</option>
+      }
+    </datalist>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" style="margin-bottom: 18px;">{{ errorMessage() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="loading-state">
+      <span class="spinner"></span>
+      <p style="color: var(--text-secondary); margin: 10px 0 0;">Fetching live running status...</p>
+    </div>
+  } @else if (status(); as s) {
+    <section class="card status-board">
+      <div class="board-head">
+        <div>
+          <div class="head-badges-row">
+            <span class="badge badge-neutral">{{ s.trainType || 'EXPRESS' }}</span>
+            @if (s.journeyDate) {
+              <span class="badge badge-user mono">Run {{ s.journeyDate }}</span>
+            }
+          </div>
+          <h2 style="margin: 8px 0 4px;">
+            <span class="mono" style="color: var(--accent-text);">#{{ s.trainNumber }}</span> &mdash; {{ s.trainName }}
+          </h2>
+          <p style="color: var(--text-secondary); margin: 0;">
+            {{ s.source }} ({{ s.departureTime }}) &rarr; {{ s.destination }} ({{ s.arrivalTime }})
+          </p>
+        </div>
+
+        <div class="board-badges">
+          <span
+            class="badge"
+            [class.badge-confirmed]="s.status === 'ON_TIME' || s.status === 'ARRIVED'"
+            [class.badge-pending]="s.status === 'DELAYED'"
+            [class.badge-cancelled]="s.status === 'CANCELLED'"
+            [class.badge-neutral]="s.status === 'NOT_STARTED'"
+          >
+            {{ statusLabel(s.status) }}
+            @if (s.delayMinutes > 0) {
+              (+{{ s.delayMinutes }}m)
+            } @else if (s.delayMinutes < 0) {
+              ({{ -s.delayMinutes }}m early)
+            }
+          </span>
+          @if (s.platformNumber && s.platformNumber > 0) {
+            <span class="badge badge-neutral">Platform {{ s.platformNumber }}</span>
+          } @else {
+            <span class="badge badge-neutral">En Route</span>
+          }
+        </div>
+      </div>
+
+      <div class="telemetry-grid">
+        <div class="telemetry-tile">
+          <small>Current Station</small>
+          <strong>
+            {{ s.currentStation }}
+            @if (s.currentStationCode) {
+              <span class="st-code mono">{{ s.currentStationCode }}</span>
+            }
+          </strong>
+        </div>
+        <div class="telemetry-tile">
+          <small>Next Scheduled Halt</small>
+          <strong>
+            {{ s.nextStation }}
+            @if (s.nextStationCode) {
+              <span class="st-code mono">{{ s.nextStationCode }}</span>
+            }
+          </strong>
+        </div>
+        <div class="telemetry-tile">
+          <small>Distance Covered</small>
+          <strong class="mono">
+            @if (s.totalDistanceKm && s.totalDistanceKm > 0) {
+              {{ s.distanceCoveredKm ?? 0 }} / {{ s.totalDistanceKm }} km
+            } @else {
+              {{ s.percentageComplete }}% of route
+            }
+          </strong>
+        </div>
+        <div class="telemetry-tile">
+          <small>Feed &amp; Speed</small>
+          <strong>
+            @if (s.speedKmph !== null && s.speedKmph !== undefined) {
+              <span class="mono">{{ s.speedKmph }} km/h</span> &bull;
+            }
+            <span class="muted-inline">{{ s.lastUpdated }}</span>
+          </strong>
+        </div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-meta">
+          <span>Journey Progress</span>
+          <span class="mono">{{ s.percentageComplete }}% complete</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" [style.width.%]="s.percentageComplete"></div>
+        </div>
+        @if (s.statusNote) {
+          <p class="status-note">{{ s.statusNote }}</p>
+        }
+      </div>
+
+      @if (s.stops && s.stops.length > 0) {
+        <div class="timeline">
+          @for (stop of s.stops; track (stop.stationCode || stop.stationName) + $index) {
+            <div
+              class="stop-row"
+              [class.current]="stop.stopStatus === 'CURRENT'"
+              [class.passed]="stop.stopStatus === 'PASSED'"
+              [class.cancelled-stop]="stop.cancelled"
+            >
+              <div class="stop-marker">
+                <span class="stop-dot"></span>
+              </div>
+              <div class="stop-info">
+                <div class="stop-title-line">
+                  <strong>{{ stop.stationName }}</strong>
+                  @if (stop.stationCode) {
+                    <span class="st-code mono">{{ stop.stationCode }}</span>
+                  }
+                  @if (stop.stoppingStation === false) {
+                    <span class="pass-tag">Pass-through</span>
+                  }
+                  @if (stop.cancelled) {
+                    <span class="badge badge-cancelled">Cancelled</span>
+                  } @else if (stop.diverted) {
+                    <span class="badge badge-rac">Diverted</span>
+                  }
+                </div>
+                <small>
+                  {{ stop.distanceKm }} km
+                  @if (stop.platformNumber > 0) {
+                    &bull; PF {{ stop.platformNumber }}
+                  }
+                  @if (stop.haltMinutes && stop.haltMinutes > 0) {
+                    &bull; {{ stop.haltMinutes }}m halt
+                  }
+                </small>
+              </div>
+              <div class="stop-times mono">
+                <div><small>SCH</small> {{ stop.scheduledTime }}</div>
+                <div>
+                  <small>ACT</small> {{ stop.estimatedTime }}
+                  @if (stop.delayMinutes && stop.delayMinutes !== 0) {
+                    <span
+                      class="delay-chip"
+                      [class.delay-late]="stop.delayMinutes > 0"
+                      [class.delay-early]="stop.delayMinutes < 0"
+                    >
+                      {{ stopDelayLabel(stop.delayMinutes) }}
+                    </span>
+                  }
+                </div>
+              </div>
+              <span
+                class="badge"
+                [class.badge-confirmed]="stop.stopStatus === 'PASSED'"
+                [class.badge-tatkal]="stop.stopStatus === 'CURRENT'"
+                [class.badge-neutral]="stop.stopStatus === 'UPCOMING'"
+              >
+                {{ stop.stopStatus }}
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <section class="empty-state">
+      <h3>Track Any Indian Railways Train Live</h3>
+      <p>Enter a 5-digit train number above or select a quick-track train to view live station progress, delays, and platform info.</p>
+    </section>
+  }
+</div>

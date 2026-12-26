@@ -1,0 +1,15 @@
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
+COPY src ./src
+RUN mvn -B -DskipTests package
+
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+RUN addgroup -S snire && adduser -S snire -G snire
+COPY --from=build /app/target/*.jar app.jar
+USER snire
+ENV JAVA_OPTS="-Xms128m -Xmx256m"
+EXPOSE 8084
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

@@ -1,0 +1,109 @@
+﻿<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Users</h1>
+      <p>View registered passenger and administrator accounts.</p>
+    </div>
+  </header>
+
+  <section class="card directory-card">
+    <div class="toolbar">
+      <div class="search-row">
+        <input
+          type="text"
+          class="form-control"
+          [ngModel]="searchInput()"
+          (ngModelChange)="searchInput.set($event)"
+          (keyup.enter)="findUser()"
+          placeholder="Search name, username, or email"
+        />
+        <button type="button" class="btn btn-primary" (click)="findUser()">Find</button>
+        <button type="button" class="btn btn-secondary" (click)="loadAllUsers()">Reset</button>
+      </div>
+
+      <div class="toolbar-right">
+        <div class="role-tabs">
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="roleFilter() === 'ALL'"
+            (click)="setRoleFilter('ALL')"
+          >
+            All
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="roleFilter() === 'ADMIN'"
+            (click)="setRoleFilter('ADMIN')"
+          >
+            Admin
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="roleFilter() === 'USER'"
+            (click)="setRoleFilter('USER')"
+          >
+            User
+          </button>
+        </div>
+        <span class="badge badge-neutral">{{ filteredUsers().length }} user(s)</span>
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" style="margin-bottom: 16px;">{{ errorMessage() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="loading-state" style="border: none;">
+        <span class="spinner"></span>
+      </div>
+    } @else if (filteredUsers().length === 0) {
+      <div class="empty-state" style="border: none;">
+        <h3>No Users Found</h3>
+        <p>No user matched your search query or role filter.</p>
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Email</th>
+              <th>Mobile</th>
+              <th>Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of filteredUsers(); track user.id ?? user.email) {
+              <tr>
+                <td class="mono">#{{ user.id }}</td>
+                <td>
+                  <strong>
+                    {{ (user.firstName || user.lastName) ? ((user.firstName || '') + ' ' + (user.lastName || '')).trim() : '—' }}
+                  </strong>
+                </td>
+                <td class="mono">{{ user.userName }}</td>
+                <td>{{ user.email }}</td>
+                <td class="mono">{{ user.phoneNumber || '—' }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-admin]="user.role.toUpperCase().includes('ADMIN')"
+                    [class.badge-neutral]="!user.role.toUpperCase().includes('ADMIN')"
+                  >
+                    {{ user.role }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

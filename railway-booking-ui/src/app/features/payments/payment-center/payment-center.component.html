@@ -1,0 +1,161 @@
+﻿<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Payments</h1>
+      <p>Check transaction status by Order ID or review recent orders.</p>
+    </div>
+    <a routerLink="/reservations" class="btn btn-secondary btn-sm">Pending Bookings</a>
+  </header>
+
+  <section class="card lookup-card">
+    <h2 class="section-title">Payment Status Lookup</h2>
+    <div class="lookup-row">
+      <input
+        type="text"
+        class="form-control mono"
+        [ngModel]="orderIdInput()"
+        (ngModelChange)="orderIdInput.set($event)"
+        (keyup.enter)="lookupOrder()"
+        placeholder="Order ID (e.g. order_...)"
+      />
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="loading() || !orderIdInput().trim()"
+        (click)="lookupOrder()"
+      >
+        @if (loading()) {
+          <span class="spinner spinner-light"></span>
+          Checking...
+        } @else {
+          Check Order
+        }
+      </button>
+    </div>
+
+    <div class="lookup-row" style="margin-top: 10px;">
+      <input
+        type="text"
+        class="form-control mono"
+        [ngModel]="reservationIdInput()"
+        (ngModelChange)="reservationIdInput.set($event)"
+        (keyup.enter)="lookupByReservation()"
+        placeholder="Reservation / Tatkal ID (to verify refunds)"
+      />
+      <select
+        class="form-control"
+        style="max-width: 150px;"
+        [ngModel]="reservationCategory()"
+        (ngModelChange)="reservationCategory.set($event)"
+      >
+        <option value="">All Categories</option>
+        <option value="REGULAR">REGULAR</option>
+        <option value="TATKAL">TATKAL</option>
+      </select>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="loading() || !reservationIdInput().trim()"
+        (click)="lookupByReservation()"
+      >
+        Check Refunds
+      </button>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" style="margin-top: 14px;">{{ errorMessage() }}</div>
+    }
+
+    @if (notFound()) {
+      <div class="alert alert-info" style="margin-top: 14px;">
+        No payment record found for that query.
+      </div>
+    }
+
+    @if (paymentRecord(); as pay) {
+      <div class="payment-result-card">
+        <div class="result-head">
+          <div>
+            <small>ORDER ID</small>
+            <strong class="mono">{{ pay.orderId }}</strong>
+          </div>
+          <span [class]="statusBadgeClass(pay.paymentStatus)">
+            {{ pay.paymentStatus }}
+          </span>
+        </div>
+
+        <div class="result-grid">
+          <div>
+            <small>Payment ID</small>
+            <strong class="mono">#{{ pay.paymentId }}</strong>
+          </div>
+          <div>
+            <small>Reservation ID</small>
+            <strong class="mono">#{{ pay.reservationId }} ({{ pay.bookingCategory || 'REGULAR' }})</strong>
+          </div>
+          <div>
+            <small>Payment Reference</small>
+            <strong class="mono">{{ pay.razorpayPaymentId || 'Pending' }}</strong>
+          </div>
+          <div>
+            <small>Amount</small>
+            <strong>{{ pay.amount | currency: 'INR' : 'symbol' : '1.0-2' }}</strong>
+          </div>
+        </div>
+      </div>
+    }
+  </section>
+
+  <section class="card recent-card">
+    <h2 class="section-title">Recent Orders</h2>
+    @if (paymentApi.recentOrders().length === 0) {
+      <p class="muted-note">
+        No orders recorded in this session yet.
+        Visit <a routerLink="/reservations" class="inline-link">Reservations</a> to pay for pending bookings.
+      </p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>PNR</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of paymentApi.recentOrders(); track item.orderId) {
+              <tr>
+                <td class="mono">{{ item.orderId }}</td>
+                <td class="mono">{{ item.pnrNumber || '&mdash;' }}</td>
+                <td>{{ item.amount | currency: 'INR' : 'symbol' : '1.0-2' }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-confirmed]="item.status === 'SUCCESS'"
+                    [class.badge-pending]="item.status !== 'SUCCESS'"
+                  >
+                    {{ item.status }}
+                  </span>
+                </td>
+                <td>{{ item.createdAt | date: 'short' }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="lookupOrder(item.orderId)"
+                  >
+                    Details
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

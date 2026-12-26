@@ -1,0 +1,360 @@
+<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Tatkal Booking</h1>
+      <p>AC classes open at 10:00 AM and Sleeper opens at 11:00 AM, one day before journey.</p>
+    </div>
+    <div class="countdown-cluster">
+      <div class="clock-pill">
+        <small>AC 10:00</small>
+        <strong class="mono">{{ acCountdown() }}</strong>
+      </div>
+      <div class="clock-pill">
+        <small>SL 11:00</small>
+        <strong class="mono">{{ slCountdown() }}</strong>
+      </div>
+    </div>
+  </header>
+
+  <section class="card demo-bar">
+    <div>
+      <strong>Window Enforcement:</strong>
+      <span>
+        {{
+          demoBypass()
+            ? 'Test Mode enabled (booking allowed at any hour)'
+            : 'Standard schedule active (10:00 AM AC / 11:00 AM SL)'
+        }}
+      </span>
+    </div>
+    <button
+      type="button"
+      class="btn btn-sm"
+      [class.btn-amber]="demoBypass()"
+      [class.btn-secondary]="!demoBypass()"
+      (click)="toggleDemoBypass()"
+    >
+      {{ demoBypass() ? 'Test Mode: ON' : 'Enable Test Mode' }}
+    </button>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" style="margin-bottom: 18px;">{{ errorMessage() }}</div>
+  }
+
+  @if (step() === 'search') {
+    <section class="card tatkal-panel">
+      <h2>Find Train</h2>
+      <form [formGroup]="searchForm" (ngSubmit)="searchTrain()" class="search-row">
+        <div class="form-group" style="flex: 1;">
+          <input
+            type="text"
+            class="form-control mono"
+            formControlName="trainNumber"
+            list="tatkal-train-list"
+            placeholder="Train number"
+            [class.is-invalid]="searchForm.controls.trainNumber.invalid && searchForm.controls.trainNumber.touched"
+          />
+          @if (searchForm.controls.trainNumber.invalid && searchForm.controls.trainNumber.touched) {
+            <span class="form-error">Enter a train number.</span>
+          }
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="searchLoading()" style="align-self: start;">
+          {{ searchLoading() ? 'Loading...' : 'Check Tatkal Quota' }}
+        </button>
+      </form>
+      <datalist id="tatkal-train-list">
+        @for (t of fleetTrains(); track t.trainNumber) {
+          <option [value]="t.trainNumber">{{ t.trainName }} ({{ t.source }} &rarr; {{ t.destination }})</option>
+        }
+      </datalist>
+    </section>
+  } @else if (step() === 'book' && selectedTrain(); as t) {
+    <section class="card tatkal-panel">
+      <div class="panel-top">
+        <div>
+          <span class="badge badge-tatkal">#{{ t.trainNumber }} &bull; {{ t.trainName }}</span>
+          <h2 style="margin-top: 8px; margin-bottom: 4px;">{{ t.source }} &rarr; {{ t.destination }}</h2>
+          <small style="color: var(--text-muted);">
+            Departs {{ t.departureTime || '08:00' }} &bull; Tatkal Available:
+            <strong>{{ t.tatkalAvailable ?? 0 }} / {{ t.tatkalQuota ?? 0 }}</strong>
+          </small>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="reset()">Change Train</button>
+      </div>
+
+      @if (windowStatus(); as ws) {
+        <div
+          class="alert"
+          [class.alert-success]="ws.open"
+          [class.alert-warning]="!ws.open"
+          style="margin-bottom: 16px;"
+        >
+          <div>
+            <strong>Window: {{ ws.statusLabel }}</strong> &mdash; {{ ws.message }}
+            @if (!ws.open && demoBypass()) {
+              <span> (Test Mode enabled)</span>
+            }
+          </div>
+        </div>
+      }
+
+      <form [formGroup]="bookForm" (ngSubmit)="bookTatkal()" class="tatkal-form">
+        <div class="row-3">
+          <div class="form-group">
+            <label class="form-label">Coach Class</label>
+            <select class="form-control" formControlName="coachClass">
+              @for (c of availableClasses(); track c.value) {
+                <option [value]="c.value">{{ c.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Journey Date</label>
+            <input
+              type="date"
+              class="form-control"
+              formControlName="journeyDate"
+              [min]="minJourneyDate"
+              [max]="maxJourneyDate"
+              [class.is-invalid]="bookForm.controls.journeyDate.invalid && bookForm.controls.journeyDate.touched"
+            />
+            @if (bookForm.controls.journeyDate.invalid && bookForm.controls.journeyDate.touched) {
+              <span class="form-error">Select a valid Tatkal date.</span>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label">Boarding &amp; Destination</label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <input
+                type="text"
+                class="form-control"
+                formControlName="boardingStation"
+                list="tatkal-route-stops"
+                [class.is-invalid]="bookForm.controls.boardingStation.invalid && bookForm.controls.boardingStation.touched"
+              />
+              <input
+                type="text"
+                class="form-control"
+                formControlName="destinationStation"
+                list="tatkal-route-stops"
+                [class.is-invalid]="
+                  (bookForm.controls.destinationStation.invalid || bookForm.errors?.['sameStation']) &&
+                  bookForm.controls.destinationStation.touched
+                "
+              />
+            </div>
+            <datalist id="tatkal-route-stops">
+              @for (stop of routeStops(); track stop) {
+                <option [value]="stop"></option>
+              }
+            </datalist>
+            @if (bookForm.errors?.['sameStation']) {
+              <span class="form-error">Boarding and destination cannot be the same.</span>
+            }
+          </div>
+        </div>
+
+        @if (savedPassengers().length > 0) {
+          <div class="master-strip">
+            <span>Saved Travelers:</span>
+            @for (sp of savedPassengers(); track sp.id) {
+              <button type="button" class="master-chip" (click)="applySavedPassenger(sp)">
+                + {{ sp.passengerName }} ({{ sp.age }})
+              </button>
+            }
+          </div>
+        }
+
+        <div class="pax-head-row">
+          <span class="form-label">Passengers ({{ passengersArray.length }}/4)</span>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="passengersArray.length >= 4"
+            (click)="addPassenger()"
+          >
+            + Add Passenger
+          </button>
+        </div>
+
+        <div formArrayName="passengers" class="pax-stack">
+          @for (pax of passengersArray.controls; track pax; let i = $index) {
+            <div [formGroupName]="i" class="pax-row-card">
+              <div class="pax-grid">
+                <div class="form-group">
+                  <label class="form-label">Passenger {{ i + 1 }} Name *</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    formControlName="passengerName"
+                    [class.is-invalid]="pax.get('passengerName')?.invalid && pax.get('passengerName')?.touched"
+                  />
+                  @if (pax.get('passengerName')?.invalid && pax.get('passengerName')?.touched) {
+                    <span class="form-error">
+                      {{
+                        pax.get('passengerName')?.errors?.['invalidPersonName']
+                          ? 'Use letters only.'
+                          : 'Enter full name (2-50 chars).'
+                      }}
+                    </span>
+                  }
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Age *</label>
+                  <input
+                    type="number"
+                    class="form-control"
+                    formControlName="age"
+                    min="1"
+                    max="120"
+                    [class.is-invalid]="pax.get('age')?.invalid && pax.get('age')?.touched"
+                  />
+                  @if (pax.get('age')?.invalid && pax.get('age')?.touched) {
+                    <span class="form-error">1–120.</span>
+                  }
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Gender *</label>
+                  <select class="form-control" formControlName="gender">
+                    <option value="M">Male</option>
+                    <option value="F">Female</option>
+                    <option value="O">Other</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Berth Preference</label>
+                  <select class="form-control" formControlName="berthPreference">
+                    @for (b of berthOptions; track b.value) {
+                      <option [value]="b.value">{{ b.label }}</option>
+                    }
+                  </select>
+                </div>
+                @if (passengersArray.length > 1) {
+                  <button type="button" class="btn btn-danger btn-sm remove-btn" (click)="removePassenger(i)">
+                    Remove
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="fare-box-tatkal">
+          <div class="fare-items">
+            <span>Base: <strong>{{ fareSummary().baseFare | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></span>
+            <span>Tatkal Surcharge: <strong>{{ fareSummary().surcharge | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></span>
+            <span>GST: <strong>{{ fareSummary().gst | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></span>
+            <span>Fee: <strong>{{ fareSummary().convenience | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></span>
+          </div>
+          <div class="fare-total">
+            <small>Total Payable</small>
+            <strong>{{ fareSummary().total | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary" (click)="reset()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="bookLoading()">
+            {{ bookLoading() ? 'Reserving...' : 'Book Tatkal' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  } @else if (createdReservation(); as res) {
+    <section class="card tatkal-panel success-box">
+      <span class="badge badge-tatkal">{{ res.bookingType }} &bull; {{ res.status }}</span>
+      <h2 class="mono" style="color: var(--accent-text); margin: 10px 0 4px;">{{ res.pnrNumber }}</h2>
+      <p style="color: var(--text-secondary);">
+        Assigned: <strong class="mono">{{ res.allocatedBerthsSummary }}</strong> &bull;
+        Total: <strong>{{ res.totalFare | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+      </p>
+      <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
+        @if (res.status === 'PENDING_PAYMENT') {
+          <button type="button" class="btn btn-primary" (click)="openPaymentFor(res)">Pay &amp; Confirm</button>
+        }
+        <button type="button" class="btn btn-secondary" (click)="openETicket(res)">View E-Ticket</button>
+        <button type="button" class="btn btn-secondary" (click)="reset()">Book Another</button>
+      </div>
+    </section>
+  }
+
+  <section class="card tatkal-panel" style="margin-top: 20px;">
+    <div class="panel-top" style="margin-bottom: 12px;">
+      <h3>Tatkal Bookings ({{ myTatkalList().length }})</h3>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadMyTatkalBookings()">Refresh</button>
+    </div>
+
+    @if (myTatkalList().length === 0) {
+      <p style="color: var(--text-muted); margin: 0;">No Tatkal bookings found.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>PNR</th>
+              <th>Train / Date</th>
+              <th>Passenger</th>
+              <th>Coach &amp; Berth</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of myTatkalList(); track item.tatkalId) {
+              <tr>
+                <td class="mono">{{ item.pnrNumber }}</td>
+                <td>
+                  <strong class="mono">#{{ item.trainNumber }}</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">
+                    {{ item.journeyDate | date: 'mediumDate' }} &bull; {{ item.coachClass }}
+                  </div>
+                </td>
+                <td>{{ item.passengerName }} ({{ item.seatsBooked }})</td>
+                <td><span class="berth-pill">{{ item.allocatedBerthsSummary || item.berthNumber }}</span></td>
+                <td>{{ item.totalFare | currency: 'INR' : 'symbol' : '1.0-0' }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-confirmed]="item.status === 'CONFIRMED'"
+                    [class.badge-pending]="item.status === 'PENDING_PAYMENT'"
+                    [class.badge-waitlist]="item.status === 'WAITLIST'"
+                    [class.badge-cancelled]="item.status === 'CANCELLED'"
+                  >
+                    {{ item.status }}
+                  </span>
+                </td>
+                <td>
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    @if (item.status === 'PENDING_PAYMENT') {
+                      <button type="button" class="btn btn-primary btn-sm" (click)="openPaymentFor(item)">Pay</button>
+                    }
+                    @if (item.status !== 'CANCELLED') {
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="openETicket(item)">E-Ticket</button>
+                      <button type="button" class="btn btn-danger btn-sm" (click)="cancelTatkalBooking(item)">Cancel</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (payContext(); as ctx) {
+  <app-payment-modal
+    [reservation]="ctx.reservation"
+    [amount]="ctx.amount"
+    [bookingCategory]="'TATKAL'"
+    (closed)="payContext.set(null)"
+    (paid)="onPaid()"
+  />
+}
+
+@if (eTicketView(); as ticket) {
+  <app-eticket [ticket]="ticket" (closed)="eTicketView.set(null)" />
+}

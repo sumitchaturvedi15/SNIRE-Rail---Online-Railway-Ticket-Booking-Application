@@ -1,0 +1,60 @@
+<div class="seat-map-shell">
+  @if (loading()) {
+    <div class="map-loading">
+      <span class="spinner"></span>
+      <span>Loading {{ coachClass() }} coach layout...</span>
+    </div>
+  } @else if (coachMap(); as map) {
+    <div class="map-header">
+      <div class="coach-tabs">
+        @for (coach of map.coachNumbers; track coach) {
+          <button
+            type="button"
+            class="coach-tab"
+            [class.active]="selectedCoach() === coach"
+            (click)="selectCoach(coach)"
+          >
+            Coach {{ coach }}
+          </button>
+        }
+      </div>
+      <div class="map-stats">
+        <span class="mono">{{ map.totalCapacity - map.occupiedCount }}/{{ map.totalCapacity }} open</span>
+      </div>
+    </div>
+
+    <div class="map-legend">
+      <span class="legend-item"><i class="dot free"></i> Available</span>
+      <span class="legend-item"><i class="dot preferred"></i> Matches Pref</span>
+      <span class="legend-item"><i class="dot occupied"></i> Occupied</span>
+      <span class="legend-item"><i class="dot selected"></i> Picked</span>
+    </div>
+
+    <div class="bays-grid">
+      @for (bay of bays(); track bay.bayNumber) {
+        <div class="bay-card">
+          <div class="bay-title">
+            {{ coachClass() === 'CC' ? 'Row' : coachClass() === '1A' ? 'Cabin' : 'Bay' }} {{ bay.bayNumber }}
+          </div>
+          <div class="bay-slots">
+            @for (slot of bay.slots; track slot.berthNumber) {
+              <button
+                type="button"
+                class="berth-tile"
+                [class.occupied]="slot.occupied"
+                [class.preferred]="!slot.occupied && slot.berthType === preferredType()"
+                [class.selected]="selectedBerthKey() === slot.coachNumber + '-' + slot.berthNumber"
+                [disabled]="slot.occupied"
+                [title]="slot.coachNumber + '-' + slot.berthNumber + ' (' + slot.berthType + ')'"
+                (click)="pickBerth(slot)"
+              >
+                <span class="b-num">{{ slot.berthNumber }}</span>
+                <span class="b-type">{{ shortType(slot.berthType) }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

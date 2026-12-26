@@ -1,0 +1,222 @@
+﻿<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Reservations</h1>
+      <p>View your tickets, seat allocations, and electronic reservation slips.</p>
+    </div>
+  </header>
+
+  <section class="card toolbar-card">
+    <div class="toolbar-top">
+      <div class="search-input-wrap">
+        <input
+          type="text"
+          class="form-control"
+          aria-label="Filter reservations"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          (keyup.enter)="lookupOnBackend()"
+          placeholder="Search PNR, train, or passenger"
+        />
+        <button type="button" class="btn btn-primary" (click)="lookupOnBackend()">Search</button>
+        @if (activeSearchNote() || searchQuery()) {
+          <button type="button" class="btn btn-secondary" (click)="loadAllReservations()">Reset</button>
+        }
+      </div>
+
+      @if (auth.isAdmin()) {
+        <div class="scope-toggle">
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="scopeFilter() === 'ALL'"
+            (click)="setScope('ALL')"
+          >
+            All Bookings
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="scopeFilter() === 'MINE'"
+            (click)="setScope('MINE')"
+          >
+            My Bookings
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="status-tabs">
+      <button type="button" class="tab-btn" [class.active]="statusFilter() === 'ALL'" (click)="setFilter('ALL')">
+        All ({{ counts().all }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="statusFilter() === 'CONFIRMED'" (click)="setFilter('CONFIRMED')">
+        Confirmed ({{ counts().confirmed }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="statusFilter() === 'RAC'" (click)="setFilter('RAC')">
+        RAC ({{ counts().rac }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="statusFilter() === 'WAITLIST'" (click)="setFilter('WAITLIST')">
+        Waitlist ({{ counts().waitlist }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="statusFilter() === 'PENDING_PAYMENT'" (click)="setFilter('PENDING_PAYMENT')">
+        Pending ({{ counts().pending }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="statusFilter() === 'CANCELLED'" (click)="setFilter('CANCELLED')">
+        Cancelled ({{ counts().cancelled }})
+      </button>
+    </div>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" style="margin-bottom: 18px;">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading-state">
+      <span class="spinner"></span>
+      <p style="margin-top: 10px; color: var(--text-secondary);">Loading reservations...</p>
+    </div>
+  } @else if (filteredReservations().length === 0) {
+    <div class="empty-state">
+      <h3>No Reservations Found</h3>
+      <p>
+        @if (activeSearchNote()) {
+          No reservation matched "{{ activeSearchNote() }}".
+        } @else {
+          No tickets found under this filter.
+        }
+      </p>
+    </div>
+  } @else {
+    <section class="tickets-grid">
+      @for (res of filteredReservations(); track rowKey(res)) {
+        <article class="card ticket-card">
+          <div class="ticket-top">
+            <div>
+              <div class="pnr-badges">
+                <small class="ticket-label">PNR</small>
+                @if (res.isTatkalRecord) {
+                  <span class="badge badge-tatkal">TATKAL</span>
+                } @else if (res.bookingType === 'RAC') {
+                  <span class="badge badge-rac">RAC #{{ res.waitlistNumber }}</span>
+                } @else if (res.bookingType.includes('WAITLIST')) {
+                  <span class="badge badge-waitlist">WL #{{ res.waitlistNumber }}</span>
+                }
+                @if ((res.dynamicMultiplier ?? 1) > 1) {
+                  <span class="badge badge-pending">Flexi x{{ res.dynamicMultiplier }}</span>
+                }
+              </div>
+              <div class="pnr-display mono">{{ res.pnrNumber }}</div>
+            </div>
+            <span [class]="badgeClass(res.status)">{{ res.status }}</span>
+          </div>
+
+          <div class="ticket-details">
+            <div>
+              <small>Lead Passenger</small>
+              <strong>{{ res.passengerName }} ({{ res.seatsBooked }} pax)</strong>
+            </div>
+            <div>
+              <small>Train &amp; Class</small>
+              <strong class="mono">#{{ res.trainNumber }} &bull; {{ res.coachClass }}</strong>
+            </div>
+            <div>
+              <small>Route</small>
+              <strong>{{ res.boardingStation }} &rarr; {{ res.destinationStation }}</strong>
+            </div>
+            <div>
+              <small>Journey Date</small>
+              <strong>{{ res.journeyDate ? (res.journeyDate | date: 'mediumDate') : 'Scheduled' }}</strong>
+            </div>
+            <div style="grid-column: span 2;">
+              <small>Coach &amp; Berths</small>
+              <span class="berth-pill">{{ res.allocatedBerthsSummary }}</span>
+            </div>
+          </div>
+
+          @if (res.confirmationProbability < 100 && res.status !== 'CANCELLED') {
+            <div class="prob-strip">
+              <span>Confirmation Chance: <strong>{{ res.confirmationProbability }}%</strong></span>
+              <div class="prob-track">
+                <div class="prob-fill" [style.width.%]="res.confirmationProbability"></div>
+              </div>
+            </div>
+          }
+
+          <div class="ticket-actions">
+            @if (confirmingCancelKey() === rowKey(res)) {
+              <span class="confirm-prompt">Cancel this ticket?</span>
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                [disabled]="busyKey() === rowKey(res)"
+                (click)="cancelTicket(res)"
+              >
+                Yes, Cancel
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="abortCancel()">
+                Keep
+              </button>
+            } @else {
+              @if (res.status !== 'CANCELLED' && res.status !== 'PENDING_PAYMENT') {
+                <button type="button" class="btn btn-secondary btn-sm" (click)="openETicket(res)">
+                  View E-Ticket
+                </button>
+              }
+
+              @if (res.status === 'PENDING_PAYMENT') {
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  [disabled]="busyKey() === rowKey(res)"
+                  (click)="initiatePayment(res)"
+                >
+                  {{ busyKey() === rowKey(res) ? 'Loading...' : 'Pay & Confirm' }}
+                </button>
+
+                @if (auth.isAdmin()) {
+                  <button
+                    type="button"
+                    class="btn btn-emerald btn-sm"
+                    [disabled]="busyKey() === rowKey(res)"
+                    (click)="confirmByAdmin(res)"
+                  >
+                    Confirm
+                  </button>
+                }
+              }
+
+              @if (res.status !== 'CANCELLED') {
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  [disabled]="busyKey() === rowKey(res)"
+                  (click)="requestCancel(res)"
+                >
+                  Cancel
+                </button>
+              }
+            }
+          </div>
+        </article>
+      }
+    </section>
+  }
+</div>
+
+@if (payContext(); as ctx) {
+  <app-payment-modal
+    [reservation]="ctx.reservation"
+    [amount]="ctx.amount"
+    [bookingCategory]="ctx.category"
+    (closed)="closePaymentModal()"
+    (paid)="handlePaid()"
+  />
+}
+
+@if (ticketModal(); as ticket) {
+  <app-eticket [ticket]="ticket" (closed)="closeETicket()" />
+}

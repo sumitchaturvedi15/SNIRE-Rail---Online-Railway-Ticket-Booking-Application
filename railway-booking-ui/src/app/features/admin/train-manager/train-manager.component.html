@@ -1,0 +1,271 @@
+﻿<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Manage Trains</h1>
+      <p>Add, edit, or adjust schedules and quota inventories.</p>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="seedDemoFleet()">
+      Seed Sample Fleet
+    </button>
+  </header>
+
+  <div class="admin-layout">
+    <section class="card form-card">
+      <div class="card-head">
+        <h2>{{ editingTrainNumber() ? 'Edit Train #' + editingTrainNumber() : 'Add New Train' }}</h2>
+        @if (editingTrainNumber()) {
+          <button type="button" class="btn btn-ghost btn-sm" (click)="resetForm()">Cancel</button>
+        }
+      </div>
+
+      @if (formError()) {
+        <div class="alert alert-error" style="margin-bottom: 14px;">{{ formError() }}</div>
+      }
+
+      <form [formGroup]="trainForm" (ngSubmit)="onSubmit()" class="train-form">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="trainNumber">Train Number *</label>
+            <input
+              id="trainNumber"
+              type="text"
+              class="form-control mono"
+              formControlName="trainNumber"
+              [class.is-invalid]="trainForm.controls.trainNumber.invalid && trainForm.controls.trainNumber.touched"
+            />
+            @if (trainForm.controls.trainNumber.invalid && trainForm.controls.trainNumber.touched) {
+              <span class="form-error">2–10 alphanumeric chars.</span>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="trainName">Train Name *</label>
+            <input
+              id="trainName"
+              type="text"
+              class="form-control"
+              formControlName="trainName"
+              [class.is-invalid]="trainForm.controls.trainName.invalid && trainForm.controls.trainName.touched"
+            />
+            @if (trainForm.controls.trainName.invalid && trainForm.controls.trainName.touched) {
+              <span class="form-error">2–80 characters required.</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="source">Source *</label>
+            <input
+              id="source"
+              type="text"
+              class="form-control"
+              formControlName="source"
+              [class.is-invalid]="trainForm.controls.source.invalid && trainForm.controls.source.touched"
+            />
+            @if (trainForm.controls.source.invalid && trainForm.controls.source.touched) {
+              <span class="form-error">Source station required.</span>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="destination">Destination *</label>
+            <input
+              id="destination"
+              type="text"
+              class="form-control"
+              formControlName="destination"
+              [class.is-invalid]="
+                (trainForm.controls.destination.invalid || trainForm.errors?.['sameStation']) &&
+                trainForm.controls.destination.touched
+              "
+            />
+            @if (trainForm.errors?.['sameStation']) {
+              <span class="form-error">Must differ from source.</span>
+            } @else if (trainForm.controls.destination.invalid && trainForm.controls.destination.touched) {
+              <span class="form-error">Destination required.</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label" for="totalSeats">Total Seats *</label>
+            <input id="totalSeats" type="number" class="form-control" formControlName="totalSeats" min="1" max="5000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="availableSeats">Open Seats *</label>
+            <input id="availableSeats" type="number" class="form-control" formControlName="availableSeats" min="0" max="5000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="fare">SL Fare *</label>
+            <input id="fare" type="number" class="form-control" formControlName="fare" min="1" max="50000" />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label" for="tatkalQuota">Tatkal Quota</label>
+            <input id="tatkalQuota" type="number" class="form-control" formControlName="tatkalQuota" min="0" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tatkalAvailable">Tatkal Open</label>
+            <input id="tatkalAvailable" type="number" class="form-control" formControlName="tatkalAvailable" min="0" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="trainType">Train Type</label>
+            <select id="trainType" class="form-control" formControlName="trainType">
+              <option value="RAJDHANI">RAJDHANI</option>
+              <option value="SHATABDI">SHATABDI</option>
+              <option value="VANDE_BHARAT">VANDE_BHARAT</option>
+              <option value="DURONTO">DURONTO</option>
+              <option value="SUPERFAST">SUPERFAST</option>
+              <option value="EXPRESS">EXPRESS</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="departureTime">Dep (HH:mm)</label>
+            <input
+              id="departureTime"
+              type="text"
+              class="form-control mono"
+              formControlName="departureTime"
+              [class.is-invalid]="trainForm.controls.departureTime.invalid && trainForm.controls.departureTime.touched"
+            />
+            @if (trainForm.controls.departureTime.invalid && trainForm.controls.departureTime.touched) {
+              <span class="form-error">Use HH:mm format.</span>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="arrivalTime">Arr (HH:mm)</label>
+            <input
+              id="arrivalTime"
+              type="text"
+              class="form-control mono"
+              formControlName="arrivalTime"
+              [class.is-invalid]="trainForm.controls.arrivalTime.invalid && trainForm.controls.arrivalTime.touched"
+            />
+            @if (trainForm.controls.arrivalTime.invalid && trainForm.controls.arrivalTime.touched) {
+              <span class="form-error">Use HH:mm format.</span>
+            }
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="availableClasses">Classes</label>
+            <input id="availableClasses" type="text" class="form-control mono" formControlName="availableClasses" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="distanceKm">Total Distance (km)</label>
+            <input id="distanceKm" type="number" class="form-control" formControlName="distanceKm" min="10" max="10000" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="intermediateStations">Intermediate Stations</label>
+          <input id="intermediateStations" type="text" class="form-control" formControlName="intermediateStations" placeholder="Comma-separated (e.g. Bargawan,Beohari,Katni,Sihora Road)" />
+        </div>
+
+        @if (trainForm.errors?.['availableExceedsTotal']) {
+          <span class="form-error">Available seats cannot exceed total seats.</span>
+        }
+        @if (trainForm.errors?.['tatkalExceedsQuota']) {
+          <span class="form-error">Tatkal open seats cannot exceed Tatkal quota.</span>
+        }
+
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner spinner-light"></span>
+            Saving...
+          } @else if (editingTrainNumber()) {
+            Update Train
+          } @else {
+            Add Train
+          }
+        </button>
+      </form>
+    </section>
+
+    <section class="card table-card">
+      <div class="card-head">
+        <h2>Train Fleet ({{ filteredTrains().length }})</h2>
+        <div class="fleet-toolbar">
+          <input
+            type="text"
+            class="form-control fleet-filter"
+            [ngModel]="filterQuery()"
+            (ngModelChange)="filterQuery.set($event)"
+            placeholder="Filter trains"
+          />
+          <button type="button" class="btn btn-secondary btn-sm" (click)="loadTrains()">Refresh</button>
+        </div>
+      </div>
+
+      @if (loading()) {
+        <div class="loading-state" style="border: none;">
+          <span class="spinner"></span>
+        </div>
+      } @else if (filteredTrains().length === 0) {
+        <div class="empty-state" style="border: none;">
+          <p>No trains added yet.</p>
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Train</th>
+                <th>Route &amp; Time</th>
+                <th>General</th>
+                <th>Tatkal</th>
+                <th>Fare</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (train of filteredTrains(); track train.trainNumber) {
+                <tr>
+                  <td>
+                    <div class="mono train-id">#{{ train.trainNumber }} &bull; {{ train.trainType || 'EXPRESS' }}</div>
+                    <strong>{{ train.trainName }}</strong>
+                  </td>
+                  <td>
+                    {{ train.source }} &rarr; {{ train.destination }}
+                    <div style="font-size: 0.75rem; color: var(--text-muted);">
+                      {{ train.departureTime || '08:00' }} - {{ train.arrivalTime || '16:30' }}
+                    </div>
+                  </td>
+                  <td>
+                    <div class="seat-adjuster">
+                      <button type="button" class="seat-btn" (click)="adjustSeats(train, -1)" [disabled]="train.availableSeats <= 0">-</button>
+                      <span class="mono">{{ train.availableSeats }}/{{ train.totalSeats }}</span>
+                      <button type="button" class="seat-btn" (click)="adjustSeats(train, 1)" [disabled]="train.availableSeats >= train.totalSeats">+</button>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge badge-tatkal">{{ train.tatkalAvailable ?? 0 }}/{{ train.tatkalQuota ?? 0 }}</span>
+                  </td>
+                  <td>{{ train.fare | currency: 'INR' : 'symbol' : '1.0-0' }}</td>
+                  <td>
+                    @if (confirmDeleteNumber() === train.trainNumber) {
+                      <div class="row-actions">
+                        <button type="button" class="btn btn-danger btn-sm" (click)="deleteTrain(train)">Confirm</button>
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="cancelDelete()">Cancel</button>
+                      </div>
+                    } @else {
+                      <div class="row-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="startEdit(train)">Edit</button>
+                        <button type="button" class="btn btn-danger btn-sm" (click)="requestDelete(train)">Delete</button>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</div>

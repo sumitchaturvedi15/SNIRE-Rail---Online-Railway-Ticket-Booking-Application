@@ -1,0 +1,313 @@
+﻿<div class="container page-shell">
+  <header class="page-header">
+    <div>
+      <h1>Search Trains</h1>
+      <p>Search direct &amp; via-stop routes (e.g. Katni &rarr; Jabalpur) with live dynamic flexi-fares.</p>
+    </div>
+  </header>
+
+  <section class="card search-card">
+    <form [formGroup]="searchForm" (ngSubmit)="searchByRoute()" class="search-grid">
+      <div class="form-group station-field">
+        <label class="form-label" for="src">From Station</label>
+        <input
+          id="src"
+          type="text"
+          class="form-control"
+          formControlName="source"
+          autocomplete="off"
+          (focus)="openDropdown('source')"
+          (input)="openDropdown('source')"
+          (blur)="closeDropdownDelayed('source')"
+          placeholder="City or code (e.g. Katni, KTE, Singrauli)"
+        />
+
+        @if (activeDropdown() === 'source' && filteredSourceSuggestions().length > 0) {
+          <div class="station-dropdown" role="listbox" aria-label="From station suggestions">
+            @for (st of filteredSourceSuggestions(); track st.displayName) {
+              <button
+                type="button"
+                class="station-option"
+                (mousedown)="$event.preventDefault(); pickStation('source', st)"
+              >
+                <div class="st-main">
+                  <strong>{{ st.stationName }}</strong>
+                  @if (st.stationCode) {
+                    <span class="st-code mono">{{ st.stationCode }}</span>
+                  }
+                  <span class="st-count">{{ st.trainCount }} train{{ st.trainCount === 1 ? '' : 's' }}</span>
+                </div>
+                @if (st.sampleTrains.length > 0) {
+                  <small class="st-meta">{{ st.sampleTrains[0] }}</small>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-secondary swap-btn"
+        (click)="swapStations()"
+        title="Swap stations"
+        aria-label="Swap origin and destination"
+      >
+        &#8644;
+      </button>
+
+      <div class="form-group station-field">
+        <label class="form-label" for="dst">To Station</label>
+        <input
+          id="dst"
+          type="text"
+          class="form-control"
+          formControlName="destination"
+          autocomplete="off"
+          (focus)="openDropdown('destination')"
+          (input)="openDropdown('destination')"
+          (blur)="closeDropdownDelayed('destination')"
+          placeholder="City or code (e.g. Jabalpur, JBP)"
+        />
+
+        @if (activeDropdown() === 'destination' && filteredDestinationSuggestions().length > 0) {
+          <div class="station-dropdown" role="listbox" aria-label="Destination station suggestions">
+            @for (st of filteredDestinationSuggestions(); track st.displayName) {
+              <button
+                type="button"
+                class="station-option"
+                (mousedown)="$event.preventDefault(); pickStation('destination', st)"
+              >
+                <div class="st-main">
+                  <strong>{{ st.stationName }}</strong>
+                  @if (st.stationCode) {
+                    <span class="st-code mono">{{ st.stationCode }}</span>
+                  }
+                  @if (isReachableFromSource(st)) {
+                    <span class="st-reach">Direct Route</span>
+                  } @else {
+                    <span class="st-count">{{ st.trainCount }} train{{ st.trainCount === 1 ? '' : 's' }}</span>
+                  }
+                </div>
+                @if (st.sampleTrains.length > 0) {
+                  <small class="st-meta">{{ st.sampleTrains[0] }}</small>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="searchJourneyDate">Journey Date</label>
+        <input
+          id="searchJourneyDate"
+          type="date"
+          class="form-control"
+          formControlName="journeyDate"
+          [min]="minSearchDate"
+          [max]="maxSearchDate"
+        />
+      </div>
+
+      <button type="submit" class="btn btn-primary search-btn">Search Route</button>
+    </form>
+
+    @if (popularRoutes().length > 0) {
+      <div class="suggested-routes-strip">
+        <span class="suggest-label">Suggested Routes:</span>
+        @for (rt of popularRoutes(); track rt.source + rt.destination) {
+          <button
+            type="button"
+            class="route-chip"
+            (click)="applySuggestedRoute(rt)"
+            [title]="rt.sampleTrain"
+          >
+            <span>{{ rt.source }} &rarr; {{ rt.destination }}</span>
+            <small>
+              {{ rt.trainCount }} train{{ rt.trainCount === 1 ? '' : 's' }} &bull;
+              {{ rt.startingFare | currency: 'INR' : 'symbol' : '1.0-0' }}
+            </small>
+          </button>
+        }
+      </div>
+    }
+
+    <div class="number-search-row">
+      <div class="number-input-group">
+        <label class="sr-only" for="trainNumSearch">Train Number</label>
+        <input
+          id="trainNumSearch"
+          type="text"
+          class="form-control mono"
+          [formControl]="searchForm.controls.trainNumber"
+          placeholder="Or search by train number (e.g. 11652, 11448)"
+          (keyup.enter)="lookupByNumber()"
+        />
+        <button type="button" class="btn btn-secondary" (click)="lookupByNumber()">
+          Search Number
+        </button>
+      </div>
+
+      @if (activeFilterLabel()) {
+        <div class="filter-actions">
+          <span class="filter-pill">{{ activeFilterLabel() }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="clearSearch()">Clear</button>
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" style="margin-bottom: 18px;">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading-state">
+      <span class="spinner"></span>
+      <p style="margin-top: 10px; color: var(--text-secondary);">Searching trains &amp; calculating dynamic fares...</p>
+    </div>
+  } @else if (!hasSearched()) {
+    <div class="empty-state">
+      <h3>Search for Trains</h3>
+      <p>
+        Enter an origin and destination (including intermediate stops like Katni &rarr; Jabalpur), click a suggested
+        route above, or look up a train number.
+      </p>
+    </div>
+  } @else if (trains().length === 0) {
+    <div class="empty-state">
+      <h3>No Matching Trains</h3>
+      <p>No trains were found for {{ activeFilterLabel() }}.</p>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="clearSearch()">Reset Search</button>
+    </div>
+  } @else {
+    <section class="trains-grid">
+      @for (train of trains(); track train.trainNumber) {
+        <article class="card train-card">
+          <div class="train-card-head">
+            <div>
+              <div class="train-badge-row">
+                <span class="mono train-number">#{{ train.trainNumber }}</span>
+                <span class="badge badge-neutral">{{ train.trainType || 'EXPRESS' }}</span>
+                <span [class]="pricingBadgeClass(train)">{{ pricingBadgeLabel(train) }}</span>
+              </div>
+              <h3>{{ train.trainName }}</h3>
+              @if (isSegmentMatch(train)) {
+                <small class="full-route-note">
+                  Full Train: {{ train.source }} &rarr; {{ train.destination }} (Via {{ train.matchedSource }})
+                </small>
+              }
+            </div>
+            @if (train.availableSeats > 0) {
+              <span class="badge badge-confirmed">{{ train.availableSeats }} Available</span>
+            } @else {
+              <span class="badge badge-rac">RAC / Waitlist</span>
+            }
+          </div>
+
+          <div class="route-track">
+            <div class="station">
+              <small>{{ train.segmentDepartureTime || train.departureTime || '08:00' }}</small>
+              <strong>{{ train.matchedSource || train.source }}</strong>
+            </div>
+            <div class="track-center">
+              <span class="duration-chip">{{ formatDuration(train.segmentDurationMinutes || train.durationMinutes) }}</span>
+              <div class="track-line" aria-hidden="true">
+                <span class="dot"></span>
+                <span class="line"></span>
+                <span class="dot"></span>
+              </div>
+              <small>{{ train.segmentDistanceKm || train.distanceKm || 450 }} km</small>
+            </div>
+            <div class="station station-right">
+              <small>{{ train.segmentArrivalTime || train.arrivalTime || '16:30' }}</small>
+              <strong>{{ train.matchedDestination || train.destination }}</strong>
+            </div>
+          </div>
+
+          @if (train.routeStops && train.routeStops.length > 2) {
+            <div class="via-stops-row">
+              <span class="via-label">Route:</span>
+              @for (stop of train.routeStops; track stop + $index) {
+                <span class="via-stop" [class.via-matched]="isStopSelected(stop, train)">{{ stop }}</span>
+              }
+            </div>
+          }
+
+          <div class="class-pills-row">
+            @for (cls of classList(train); track cls) {
+              <span class="cls-pill">{{ cls }}</span>
+            }
+            @if ((train.tatkalQuota ?? 0) > 0) {
+              <span class="cls-pill tkl-pill">Tatkal: {{ train.tatkalAvailable ?? 0 }}</span>
+            }
+          </div>
+
+          @if (train.pricingReason) {
+            <div class="pricing-note">{{ train.pricingReason }}</div>
+          }
+
+          <div class="train-card-foot">
+            <div class="fare-box">
+              <small>
+                Dynamic SL Fare
+                @if (train.baseSegmentFare && displayFare(train) !== train.baseSegmentFare) {
+                  <span class="strike-fare">{{ train.baseSegmentFare | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+                }
+              </small>
+              <strong>{{ displayFare(train) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+            </div>
+            <div class="card-btn-group">
+              <a
+                routerLink="/live-status"
+                [queryParams]="{ train: train.trainNumber }"
+                class="btn btn-secondary btn-sm"
+              >
+                Live Status
+              </a>
+              <a
+                routerLink="/tatkal"
+                [queryParams]="{
+                  train: train.trainNumber,
+                  from: train.matchedSource || train.source,
+                  to: train.matchedDestination || train.destination,
+                  date: searchForm.controls.journeyDate.value
+                }"
+                class="btn btn-secondary btn-sm"
+              >
+                Tatkal
+              </a>
+              <button type="button" class="btn btn-primary btn-sm" (click)="openBooking(train)">
+                {{ train.availableSeats > 0 ? 'Book Ticket' : 'Book RAC/WL' }}
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </section>
+  }
+</div>
+
+@if (selectedTrainForBooking(); as bookingTrain) {
+  <app-booking-modal
+    [train]="bookingTrain"
+    [initialBoarding]="bookingInitialBoarding()"
+    [initialDestination]="bookingInitialDestination()"
+    [initialJourneyDate]="searchForm.controls.journeyDate.value"
+    (closed)="closeBooking()"
+    (booked)="handleBooked()"
+    (payNow)="handlePayNow($event)"
+  />
+}
+
+@if (pendingPayment(); as payContext) {
+  <app-payment-modal
+    [reservation]="payContext.reservation"
+    [amount]="payContext.amount"
+    (closed)="closePayment()"
+    (paid)="handlePaid()"
+  />
+}

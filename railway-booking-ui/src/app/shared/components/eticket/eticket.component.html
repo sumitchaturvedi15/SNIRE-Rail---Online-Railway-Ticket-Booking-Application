@@ -1,0 +1,146 @@
+<div class="modal-backdrop" (click)="closed.emit()">
+  <div class="modal-panel modal-wide" (click)="$event.stopPropagation()">
+    <div class="modal-header no-print">
+      <h3>Electronic Reservation Slip</h3>
+      <button type="button" class="modal-close" (click)="closed.emit()" aria-label="Close">
+        &times;
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="ers-sheet">
+        <div class="ers-top">
+          <div class="ers-brand">
+            <div class="ers-logo">SNIRE</div>
+            <div>
+              <strong>Indian Railway E-Ticket</strong>
+              <small>Electronic Reservation Slip</small>
+            </div>
+          </div>
+          <div class="ers-pnr-box">
+            <small>PNR NUMBER</small>
+            <strong class="mono">{{ ticket().pnrNumber || 'N/A' }}</strong>
+            <span class="ers-status" [class.confirmed]="ticket().status === 'CONFIRMED'">
+              {{ ticket().status || 'CONFIRMED' }}
+              @if (ticket().waitlistNumber) {
+                (#{{ ticket().waitlistNumber }})
+              }
+            </span>
+          </div>
+        </div>
+
+        <div class="ers-journey-grid">
+          <div>
+            <small>TRAIN NO.</small>
+            <strong class="mono">#{{ ticket().trainNumber }}</strong>
+          </div>
+          <div>
+            <small>CLASS &amp; QUOTA</small>
+            <strong>{{ ticket().coachClass || 'SL' }} &bull; {{ ticket().bookingType || 'GENERAL' }}</strong>
+          </div>
+          <div>
+            <small>BOARDING AT</small>
+            <strong>{{ ticket().boardingStation || 'Origin' }}</strong>
+          </div>
+          <div>
+            <small>TO DESTINATION</small>
+            <strong>{{ ticket().destinationStation || 'Destination' }}</strong>
+          </div>
+          <div>
+            <small>JOURNEY DATE</small>
+            <strong>
+              @if (ticket().journeyDate) {
+                {{ ticket().journeyDate | date: 'mediumDate' }}
+              } @else {
+                Scheduled
+              }
+            </strong>
+          </div>
+          <div>
+            <small>PASSENGERS</small>
+            <strong>{{ resolvedPassengers().length }}</strong>
+          </div>
+          <div>
+            <small>REF / ID</small>
+            <strong class="mono">#{{ ticket().recordId ?? '--' }}</strong>
+          </div>
+        </div>
+
+        <div class="ers-pax-section">
+          <h4>Passenger &amp; Berth Details ({{ resolvedPassengers().length }})</h4>
+          <div class="table-wrap">
+            <table class="ers-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Passenger Name</th>
+                  <th>Age / Gender</th>
+                  <th>Status</th>
+                  <th>Coach</th>
+                  <th>Berth</th>
+                  <th>Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of resolvedPassengers(); track $index) {
+                  <tr>
+                    <td>{{ $index + 1 }}</td>
+                    <td><strong>{{ p.passengerName || ticket().passengerName }}</strong></td>
+                    <td>{{ p.age ?? '--' }} / {{ p.gender || '--' }}</td>
+                    <td>{{ p.passengerStatus || ticket().status || 'CONFIRMED' }}</td>
+                    <td class="mono">{{ p.coachNumber || '--' }}</td>
+                    <td class="mono">{{ p.berthNumber || '--' }}</td>
+                    <td>{{ p.berthType || 'STD' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (ticket().allocatedBerthsSummary) {
+            <div class="ers-summary-line">
+              <span>Allocation Summary:</span>
+              <strong class="mono">{{ ticket().allocatedBerthsSummary }}</strong>
+            </div>
+          }
+        </div>
+
+        <div class="ers-fare-bar">
+          <div>
+            <small>Base Fare</small>
+            <strong>{{ (ticket().baseFare ?? 0) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+          </div>
+          @if ((ticket().tatkalSurcharge ?? 0) > 0) {
+            <div>
+              <small>Tatkal Surcharge</small>
+              <strong>{{ ticket().tatkalSurcharge | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+            </div>
+          }
+          <div>
+            <small>GST</small>
+            <strong>{{ (ticket().gstAmount ?? 0) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+          </div>
+          <div>
+            <small>Convenience Fee</small>
+            <strong>{{ (ticket().convenienceFee ?? 0) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+          </div>
+          <div class="ers-total">
+            <small>Total Paid</small>
+            <strong>{{ (ticket().totalFare ?? 0) | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+          </div>
+        </div>
+
+        <p class="ers-footnote">
+          Carry a valid government photo ID (Aadhaar, Passport, PAN, Driving Licence, or Voter ID) during the journey.
+        </p>
+      </div>
+    </div>
+
+    <div class="modal-footer no-print">
+      <button type="button" class="btn btn-primary" (click)="printTicket()">
+        Save PDF / Print E-Ticket
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="closed.emit()">Close</button>
+    </div>
+  </div>
+</div>
